@@ -26,6 +26,27 @@ Os dados nunca saem do PC: o coletor só escuta em `127.0.0.1`.
 - Se o DNS do PC é criptografado (ex.: o "Real Site" do Avast), o nome dos
   sites vem só do SNI; conexões QUIC (HTTP/3) ficam só com o nome da empresa.
 
+### Alertas
+
+Regras simples, cada uma explicando o que aconteceu e o que fazer
+(`backend/wiresharkeasy/alerts.py`):
+
+| Regra | Nível |
+|---|---|
+| Programa rodando de Downloads, Temp, Lixeira ou pasta Pública e usando a internet | Atenção; Perigo se enviou ≥ 1 MB |
+| Programa desconhecido enviando ≥ 10 MB ou ≥ 1 MB/s | Atenção; Perigo a partir de 100 MB |
+| Qualquer programa enviando ≥ 1 MB para servidores não identificados | Atenção |
+| Programa conhecido enviando ≥ 200 MB e mais do que recebe (ex.: backup) | Informação |
+| Conversa com rastreadores/anúncios conhecidos | Informação |
+
+O botão "Entendi" esconde um alerta neste navegador; ele volta se ficar mais
+grave. "Ativar avisos do Windows" mostra notificações de Atenção e Perigo
+enquanto a página estiver aberta (mesmo em segundo plano).
+
+Isto é um monitor, não um antivírus: malware que se injeta em um programa
+legítimo aparece com o nome desse programa, e rootkits podem esconder conexões
+do próprio Windows.
+
 ## Estrutura
 
 - `backend/` – coletor em Python (FastAPI + psutil), porta 8765
@@ -35,6 +56,7 @@ Os dados nunca saem do PC: o coletor só escuta em `127.0.0.1`.
   - `ipdb.py` base local IP → empresa dona da rede e país de registro
   - `sniffer.py` captura via Npcap: bytes por conexão e nomes de sites (DNS/SNI)
   - `usage.py` soma os bytes por programa e calcula a velocidade
+  - `alerts.py` regras de alerta em português
 - `frontend/` – interface em React (Vite)
 
 ## Rodando
@@ -88,5 +110,5 @@ cd frontend && npm test
    O país é o de **registro da rede**, não a localização física do servidor
    (um servidor do Google em São Paulo aparece como "Estados Unidos").
 3. ✅ Volume de dados por programa e nome real dos sites (Npcap: DNS/SNI)
-4. Classificação e alertas ("rastreador", "desconhecido enviando muito")
+4. ✅ Classificação e alertas ("rastreador", "desconhecido enviando muito")
 5. Histórico

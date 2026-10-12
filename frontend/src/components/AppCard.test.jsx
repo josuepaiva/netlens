@@ -51,6 +51,24 @@ describe('AppCard', () => {
     expect(screen.getByText('agora ↓ 1 KB/s ↑ 0 B/s · total ↓ 5 MB ↑ 1,5 KB')).toBeInTheDocument()
   })
 
+  it('marks apps with warnings or danger, but not info', () => {
+    const { rerender } = render(<AppCard app={{ ...chrome, alert_level: 'perigo' }} />)
+    expect(screen.getByText('Perigo')).toHaveClass('badge-perigo')
+
+    rerender(<AppCard app={{ ...chrome, alert_level: 'info' }} />)
+    expect(screen.queryByText('Informação')).not.toBeInTheDocument()
+  })
+
+  it('marks tracker destinations', async () => {
+    const withTracker = {
+      ...chrome,
+      destinations: [{ ...chrome.destinations[0], tracker: 'Google Analytics' }],
+    }
+    render(<AppCard app={withTracker} />)
+    await userEvent.click(screen.getByRole('button'))
+    expect(screen.getByText('Rastreador')).toHaveAttribute('title', 'Google Analytics')
+  })
+
   it('shows no traffic line when nothing was measured', () => {
     render(<AppCard app={snapshot.apps[1]} />)
     expect(screen.queryByText(/total ↓/)).not.toBeInTheDocument()

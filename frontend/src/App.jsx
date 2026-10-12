@@ -1,5 +1,8 @@
 import { useState } from 'react'
+import AlertsPanel from './components/AlertsPanel.jsx'
 import AppCard from './components/AppCard.jsx'
+import { useAlertNotifications } from './hooks/useAlertNotifications.js'
+import { useDismissedAlerts } from './hooks/useDismissedAlerts.js'
 import { countryName } from './countries.js'
 import { describeTraffic } from './format.js'
 import { useSnapshot } from './hooks/useSnapshot.js'
@@ -34,10 +37,12 @@ export function filterApps(apps, query) {
   )
 }
 
-export default function App({ fetchImpl }) {
+export default function App({ fetchImpl, NotificationApi }) {
   const [query, setQuery] = useState('')
   const [includeThisPc, setIncludeThisPc] = useState(false)
   const { data, error, paused, setPaused } = useSnapshot({ includeThisPc, fetchImpl })
+  const { dismissed, dismiss } = useDismissedAlerts()
+  const notifications = useAlertNotifications(data?.alerts, NotificationApi)
   const apps = data ? filterApps(data.apps, query) : []
 
   return (
@@ -74,7 +79,20 @@ export default function App({ fetchImpl }) {
         <button type="button" onClick={() => setPaused((p) => !p)}>
           {paused ? 'Continuar' : 'Pausar'}
         </button>
+        {notifications.permission === 'default' && (
+          <button type="button" onClick={notifications.enable}>
+            Ativar avisos do Windows
+          </button>
+        )}
+        {notifications.permission === 'granted' && (
+          <span className="muted">Avisos do Windows ativados</span>
+        )}
+        {notifications.permission === 'denied' && (
+          <span className="muted">Avisos do Windows bloqueados no navegador</span>
+        )}
       </div>
+
+      {data?.alerts && <AlertsPanel alerts={data.alerts} dismissed={dismissed} onDismiss={dismiss} />}
 
       {data && IP_DATABASE_NOTICES[data.ip_database] && (
         <p role="status" className="notice">

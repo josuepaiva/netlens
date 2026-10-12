@@ -138,6 +138,50 @@ def test_snapshot_works_when_capture_is_unavailable():
     assert body["apps"][0]["received"] == 0
 
 
+def test_snapshot_includes_alerts():
+    capture = FakeCapture(deltas={Flow("tcp", 50000, "5.9.1.1", 443): (150 * 1024 * 1024, 1000)})
+    client = client_with(
+        lambda: [
+            RawConnection(
+                10, "xyz.exe", "5.9.1.1", 443, "ESTABLISHED", r"C:\Users\ana\AppData\Local\Temp\xyz.exe"
+            )
+        ],
+        capture=capture,
+        owners={("tcp", 50000): "xyz.exe"},
+    )
+
+    body = client.get("/api/snapshot").json()
+    assert [a["id"] for a in body["alerts"]] == [
+        "envio-desconhecido:xyz",
+        "pasta-suspeita:xyz",
+        "servidor-desconhecido:xyz",
+    ]
+    assert body["apps"][0]["alert_level"] == "perigo"
+
+
+def test_suspicious_folder_alert_survives_the_program_closing():
+    exe = r"C:\Users\ana\AppData\Local\Temp\xyz.exe"
+    connections = [RawConnection(10, "xyz.exe", "5.9.1.1", 443, "ESTABLISHED", exe)]
+    capture = FakeCapture(deltas={Flow("tcp", 50000, "5.9.1.1", 443): (20 * 1024 * 1024, 0)})
+    client = client_with(lambda: list(connections), capture=capture, owners={("tcp", 50000): "xyz.exe"})
+
+    client.get("/api/snapshot")
+    connections.clear()  # o programa enviou e fechou
+
+    body = client.get("/api/snapshot").json()
+    assert body["apps"][0]["path"] == exe
+    assert "pasta-suspeita:xyz" in [a["id"] for a in body["alerts"]]
+    assert body["apps"][0]["alert_level"] == "perigo"
+
+
+def test_snapshot_without_problems_has_empty_alerts():
+    body = client_with(
+        lambda: [RawConnection(10, "chrome.exe", "142.250.79.46", 443, "ESTABLISHED")]
+    ).get("/api/snapshot").json()
+    assert body["alerts"] == []
+    assert body["apps"][0]["alert_level"] is None
+
+
 def test_snapshot_returns_503_when_reading_fails():
     def broken():
         raise PermissionError("acesso negado")

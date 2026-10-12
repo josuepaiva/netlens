@@ -10,6 +10,7 @@ export const snapshot = {
   },
   ip_database: 'ready',
   traffic_capture: { status: 'ready', detail: null },
+  alerts: [],
   apps: [
     {
       name: 'Google Chrome',
@@ -21,6 +22,7 @@ export const snapshot = {
       received: 5242880,
       sent_rate: 0,
       received_rate: 1024,
+      alert_level: null,
       unknown_destinations: 1,
       countries: ['US'],
       destinations: [
@@ -33,6 +35,7 @@ export const snapshot = {
           country: 'US',
           network_owner: 'GOOGLE',
           service: 'Conexão segura (HTTPS)',
+          tracker: null,
           network: 'internet',
           connections: 2,
           sent: 1536,
@@ -49,6 +52,7 @@ export const snapshot = {
           country: null,
           network_owner: null,
           service: 'Porta 8443',
+          tracker: null,
           network: 'internet',
           connections: 1,
           sent: 0,
@@ -68,6 +72,7 @@ export const snapshot = {
       received: 0,
       sent_rate: 0,
       received_rate: 0,
+      alert_level: null,
       unknown_destinations: 0,
       countries: ['SE'],
       destinations: [
@@ -80,6 +85,7 @@ export const snapshot = {
           country: 'SE',
           network_owner: 'SPOTIFY',
           service: 'Conexão segura (HTTPS)',
+          tracker: null,
           network: 'internet',
           connections: 1,
           sent: 0,
@@ -91,6 +97,25 @@ export const snapshot = {
     },
   ],
 }
+
+export const sampleAlerts = [
+  {
+    id: 'envio-desconhecido:xyz',
+    level: 'perigo',
+    app: 'xyz',
+    title: 'Programa desconhecido enviando dados: xyz',
+    message: 'xyz já enviou 150 MB para a internet.',
+    advice: 'Se você não sabe o que é esse programa, pesquise o nome dele ou feche-o.',
+  },
+  {
+    id: 'rastreadores:Google Chrome',
+    level: 'info',
+    app: 'Google Chrome',
+    title: 'Google Chrome conversou com 1 rastreador',
+    message: 'Rastreadores de anúncios e de uso: Google Analytics.',
+    advice: 'Um bloqueador de anúncios reduz isso.',
+  },
+]
 
 export function jsonResponse(body, status = 200) {
   return Promise.resolve({

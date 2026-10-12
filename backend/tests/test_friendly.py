@@ -1,4 +1,13 @@
-from wiresharkeasy.friendly import company_for_host, friendly_app, network_kind, service_for_port
+from wiresharkeasy.friendly import company_for_host, friendly_app, network_kind, service_for_port, tracker_for
+
+
+def test_tracker_matches_domain_and_subdomains_only():
+    assert tracker_for("www.google-analytics.com") == "Google Analytics"
+    assert tracker_for(None, "stats.g.doubleclick.net.") == "Google (anúncios)"
+    assert tracker_for("connect.facebook.net") == "Meta Pixel"
+    assert tracker_for("notdoubleclick.net") is None
+    assert tracker_for("www.facebook.com") is None
+    assert tracker_for(None, None) is None
 
 
 def test_known_app_is_translated_case_insensitive():

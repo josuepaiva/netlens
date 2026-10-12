@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import App, { filterApps } from './App.jsx'
-import { jsonResponse, snapshot } from './testData.js'
+import { jsonResponse, sampleAlerts, snapshot } from './testData.js'
 
 describe('App', () => {
   it('lists the apps using the network', async () => {
@@ -71,6 +71,47 @@ describe('App', () => {
       'Não dá para medir quantos dados cada programa usa. O Npcap não está instalado.',
     )
     expect(screen.getByText('Google Chrome')).toBeInTheDocument()
+  })
+
+  it('shows alerts and remembers when one is dismissed', async () => {
+    const body = { ...snapshot, alerts: sampleAlerts }
+    const { unmount } = render(<App fetchImpl={() => jsonResponse(body)} />)
+
+    expect(await screen.findByText('Programa desconhecido enviando dados: xyz')).toBeInTheDocument()
+    await userEvent.click(screen.getAllByRole('button', { name: 'Entendi' })[0])
+    expect(screen.queryByText('Programa desconhecido enviando dados: xyz')).not.toBeInTheDocument()
+
+    unmount()
+    render(<App fetchImpl={() => jsonResponse(body)} />)
+    expect(await screen.findByText('Google Chrome conversou com 1 rastreador')).toBeInTheDocument()
+    expect(screen.queryByText('Programa desconhecido enviando dados: xyz')).not.toBeInTheDocument()
+  })
+
+  it('says all is clear when there are no alerts', async () => {
+    render(<App fetchImpl={() => jsonResponse(snapshot)} />)
+    expect(await screen.findByText('Nenhum comportamento estranho encontrado até agora.')).toBeInTheDocument()
+  })
+
+  it('offers Windows notifications and sends them once enabled', async () => {
+    const shown = []
+    class FakeNotification {
+      static permission = 'default'
+
+      static async requestPermission() {
+        return 'granted'
+      }
+
+      constructor(title) {
+        shown.push(title)
+      }
+    }
+    render(
+      <App fetchImpl={() => jsonResponse({ ...snapshot, alerts: sampleAlerts })} NotificationApi={FakeNotification} />,
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Ativar avisos do Windows' }))
+
+    expect(await screen.findByText('Avisos do Windows ativados')).toBeInTheDocument()
+    expect(shown).toEqual(['Programa desconhecido enviando dados: xyz'])
   })
 
   it('filters by site name', async () => {

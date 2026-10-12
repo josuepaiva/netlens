@@ -6,7 +6,7 @@ from socket import SOCK_DGRAM
 
 import psutil
 
-from .friendly import company_for_host, friendly_app, network_kind, service_for_port
+from .friendly import company_for_host, friendly_app, network_kind, service_for_port, tracker_for
 from .ipdb import pretty_org
 
 TRAFFIC_FIELDS = ("sent", "received", "sent_rate", "received_rate")
@@ -19,6 +19,7 @@ class RawConnection:
     remote_ip: str
     remote_port: int
     status: str
+    exe: str | None = None
 
 
 # Conexoes ja encerradas que o Windows so mantem na tabela por alguns segundos.
@@ -28,6 +29,7 @@ CLOSED_STATUSES = {"TIME_WAIT", "CLOSE"}
 def read_connections(ps=psutil):
     """Conexoes ativas com destino remoto, ja com o nome do processo dono."""
     names = {}
+    exes = {}
     result = []
     for conn in ps.net_connections(kind="inet"):
         if not conn.raddr or conn.status in CLOSED_STATUSES:
@@ -35,6 +37,7 @@ def read_connections(ps=psutil):
         pid = conn.pid or 0
         if pid not in names:
             names[pid] = _process_name(ps, pid)
+            exes[pid] = _process_exe(ps, pid)
         result.append(
             RawConnection(
                 pid=pid,
@@ -42,6 +45,7 @@ def read_connections(ps=psutil):
                 remote_ip=conn.raddr.ip,
                 remote_port=conn.raddr.port,
                 status=conn.status,
+                exe=exes[pid],
             )
         )
     return result
@@ -71,6 +75,15 @@ def _process_name(ps, pid):
         return None
 
 
+def _process_exe(ps, pid):
+    if pid == 0:
+        return None
+    try:
+        return ps.Process(pid).exe() or None
+    except (ps.NoSuchProcess, ps.AccessDenied, ps.ZombieProcess, OSError):
+        return None
+
+
 def _nothing(ip):
     return None
 
@@ -83,8 +96,14 @@ def build_snapshot(
     now=None,
     usage=None,
     site_for=_nothing,
+    known_paths=None,
 ):
-    """Transforma conexoes cruas (e, se houver, o trafego capturado) no resumo que a interface mostra."""
+    """Transforma conexoes cruas (e, se houver, o trafego capturado) no resumo que a interface mostra.
+
+    known_paths ({nome do programa: caminho do executavel}) e atualizado aqui e guarda o
+    caminho entre leituras: um programa que ja fechou continua com o caminho conhecido.
+    """
+    known_paths = {} if known_paths is None else known_paths
     apps = {}
 
     def get_app(name, category, process):
@@ -116,6 +135,7 @@ def build_snapshot(
                 "country": owner.country if owner else None,
                 "network_owner": owner.org if owner else None,
                 "service": service_for_port(port, proto),
+                "tracker": tracker_for(site, host),
                 "network": kind,
                 "connections": 0,
             }
@@ -129,6 +149,8 @@ def build_snapshot(
         name, category = friendly_app(conn.process_name)
         app = get_app(name, category, conn.process_name)
         app["pids"].add(conn.pid)
+        if conn.exe:
+            known_paths[name] = conn.exe
         get_destination(app, conn.remote_ip, conn.remote_port, kind)["connections"] += 1
 
     if usage is not None:
@@ -156,6 +178,7 @@ def build_snapshot(
                 "name": app["name"],
                 "category": app["category"],
                 "process": app["process"],
+                "path": known_paths.get(app["name"]),
                 "pids": sorted(app["pids"]),
                 "connections": sum(d["connections"] for d in destinations),
                 **_traffic(app_traffic),

@@ -125,6 +125,24 @@ def test_traffic_adds_volume_site_names_and_udp_destinations():
     assert snap["totals"]["received"] == 10010
 
 
+def test_snapshot_carries_program_path_and_tracker_flags():
+    exe = r"C:\Users\ana\Downloads\x.exe"
+    sites = {"142.250.79.46": "www.google-analytics.com"}
+    snap = build_snapshot(
+        [
+            RawConnection(10, "x.exe", "142.250.79.46", 443, "ESTABLISHED", None),
+            RawConnection(10, "x.exe", "52.1.2.3", 443, "ESTABLISHED", exe),
+        ],
+        resolve,
+        site_for=sites.get,
+        now=NOW,
+    )
+    app = snap["apps"][0]
+    assert app["path"] == exe
+    trackers = {d["ip"]: d["tracker"] for d in app["destinations"]}
+    assert trackers == {"142.250.79.46": "Google Analytics", "52.1.2.3": None}
+
+
 def test_snapshot_without_capture_has_zero_traffic():
     snap = build_snapshot([conn(10, "chrome.exe", "142.250.79.46")], resolve, now=NOW)
     app = snap["apps"][0]
@@ -186,9 +204,10 @@ class FakePsutil:
     class ZombieProcess(Exception):
         pass
 
-    def __init__(self, conns, names):
+    def __init__(self, conns, names, exes=None):
         self._conns = conns
         self._names = names
+        self._exes = exes or {}
 
     def net_connections(self, kind):
         assert kind == "inet"
@@ -196,10 +215,17 @@ class FakePsutil:
 
     def Process(self, pid):
         names = self._names
+        exes = self._exes
 
         class P:
             def name(self):
                 value = names[pid]
+                if isinstance(value, Exception):
+                    raise value
+                return value
+
+            def exe(self):
+                value = exes.get(pid, FakePsutil.AccessDenied())
                 if isinstance(value, Exception):
                     raise value
                 return value
@@ -217,12 +243,16 @@ def test_read_connections_skips_listening_sockets_and_names_processes():
             Conn(None, Addr("10.0.0.2", 5003), Addr("52.1.2.3", 80), "TIME_WAIT"),
         ],
         {10: "chrome.exe", 4: FakePsutil.AccessDenied()},
+        {10: r"C:\Program Files\Google\Chrome\chrome.exe"},
     )
 
     result = read_connections(fake)
 
     assert [c.process_name for c in result] == ["chrome.exe", None, None]
-    assert result[0] == RawConnection(10, "chrome.exe", "142.250.79.46", 443, "ESTABLISHED")
+    assert result[0] == RawConnection(
+        10, "chrome.exe", "142.250.79.46", 443, "ESTABLISHED", r"C:\Program Files\Google\Chrome\chrome.exe"
+    )
+    assert result[1].exe is None  # sem permissao para ver o caminho
     assert result[2].pid == 0
     assert all(c.status != "TIME_WAIT" for c in result)
 
