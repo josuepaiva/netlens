@@ -116,6 +116,29 @@ h1 {
   font-size: 0.92rem;
 }
 
+.app-traffic {
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+
+.traffic {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.site {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--muted);
+  word-break: break-all;
+}
+
+.nowrap {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 .badge {
   padding: 1px 8px;
   border-radius: 999px;

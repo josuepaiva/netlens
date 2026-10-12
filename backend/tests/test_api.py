@@ -3,6 +3,7 @@ from fastapi.testclient import TestClient
 from wiresharkeasy.api import create_app
 from wiresharkeasy.collector import RawConnection
 from wiresharkeasy.ipdb import IpOwner
+from wiresharkeasy.sniffer import Flow
 
 
 class StaticResolver:
@@ -19,8 +20,32 @@ class FakeIpDb:
         return self.owners.get(ip)
 
 
-def client_with(read, ipdb=None):
-    return TestClient(create_app(read=read, resolver=StaticResolver(), ipdb=ipdb or FakeIpDb()))
+class FakeCapture:
+    def __init__(self, status="ready", detail=None, deltas=None, sites=None):
+        self.status = status
+        self.detail = detail
+        self.ledger = self
+        self._deltas = deltas or {}
+        self._sites = sites or {}
+
+    def drain(self):
+        deltas, self._deltas = self._deltas, {}
+        return deltas
+
+    def site_for(self, ip):
+        return self._sites.get(ip)
+
+
+def client_with(read, ipdb=None, capture=None, owners=None):
+    return TestClient(
+        create_app(
+            read=read,
+            resolver=StaticResolver(),
+            ipdb=ipdb or FakeIpDb(),
+            capture=capture or FakeCapture(),
+            read_owners=lambda: owners or {},
+        )
+    )
 
 
 def test_snapshot_happy_path():
@@ -60,7 +85,57 @@ def test_snapshot_reports_missing_ip_database():
     body = client.get("/api/snapshot").json()
     assert body["ip_database"] == "missing"
     assert body["apps"][0]["destinations"][0]["company"] is None
-    assert client.get("/api/health").json() == {"status": "ok", "ip_database": "missing"}
+    assert client.get("/api/health").json()["ip_database"] == "missing"
+
+
+def test_snapshot_includes_captured_traffic():
+    capture = FakeCapture(
+        deltas={Flow("tcp", 50000, "104.16.1.1", 443): (100, 2000)},
+        sites={"104.16.1.1": "claude.ai"},
+    )
+    client = client_with(
+        lambda: [RawConnection(10, "claude.exe", "104.16.1.1", 443, "ESTABLISHED")],
+        capture=capture,
+        owners={("tcp", 50000): "claude.exe"},
+    )
+
+    body = client.get("/api/snapshot").json()
+    app = body["apps"][0]
+    assert (app["name"], app["sent"], app["received"]) == ("Claude", 100, 2000)
+    assert app["destinations"][0]["site"] == "claude.ai"
+    assert body["traffic_capture"] == {"status": "ready", "detail": None}
+
+    # Os totais continuam na proxima leitura, mesmo sem trafego novo
+    assert client.get("/api/snapshot").json()["apps"][0]["received"] == 2000
+
+
+def test_app_stays_listed_after_its_connection_closes():
+    connections = [RawConnection(10, "powershell.exe", "104.16.1.1", 443, "ESTABLISHED")]
+    capture = FakeCapture(deltas={Flow("tcp", 50000, "104.16.1.1", 443): (1000, 50_000_000)})
+    client = client_with(lambda: list(connections), capture=capture, owners={("tcp", 50000): "powershell.exe"})
+
+    assert client.get("/api/snapshot").json()["apps"][0]["received"] == 50_000_000
+    connections.clear()  # o download terminou
+
+    app = client.get("/api/snapshot").json()["apps"][0]
+    assert (app["name"], app["received"], app["received_rate"], app["connections"]) == (
+        "powershell",
+        50_000_000,
+        0,
+        0,
+    )
+
+
+def test_snapshot_works_when_capture_is_unavailable():
+    capture = FakeCapture(status="unavailable", detail="O Npcap não está instalado.")
+    client = client_with(
+        lambda: [RawConnection(10, "chrome.exe", "142.250.79.46", 443, "ESTABLISHED")], capture=capture
+    )
+
+    body = client.get("/api/snapshot").json()
+    assert body["traffic_capture"] == {"status": "unavailable", "detail": "O Npcap não está instalado."}
+    assert body["apps"][0]["name"] == "Google Chrome"
+    assert body["apps"][0]["received"] == 0
 
 
 def test_snapshot_returns_503_when_reading_fails():
@@ -78,4 +153,8 @@ def test_snapshot_rejects_invalid_query():
 
 
 def test_health():
-    assert client_with(lambda: []).get("/api/health").json() == {"status": "ok", "ip_database": "ready"}
+    assert client_with(lambda: []).get("/api/health").json() == {
+        "status": "ok",
+        "ip_database": "ready",
+        "traffic_capture": "ready",
+    }

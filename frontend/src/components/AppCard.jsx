@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { countryName } from '../countries.js'
+import { describeTraffic, formatBytes } from '../format.js'
 
 function pluralize(count, singular, plural) {
   return `${count} ${count === 1 ? singular : plural}`
@@ -13,6 +14,7 @@ function listWithRest(items, max = 3) {
 
 export function describeDestination(dest) {
   if (dest.company) return dest.company
+  if (dest.site) return dest.site
   if (dest.host) return dest.host
   return 'Servidor não identificado'
 }
@@ -54,6 +56,7 @@ export default function AppCard({ app }) {
           )}
         </span>
         <span className="app-summary">{summary}</span>
+        {describeTraffic(app) && <span className="app-traffic">{describeTraffic(app)}</span>}
       </button>
 
       {open && (
@@ -67,16 +70,27 @@ export default function AppCard({ app }) {
               <th>Para quê</th>
               <th>Endereço técnico</th>
               <th>Conexões</th>
+              <th>Dados</th>
             </tr>
           </thead>
           <tbody>
             {app.destinations.map((dest) => (
               <tr key={`${dest.ip}:${dest.port}`} className={dest.company ? '' : 'unknown'}>
-                <td>{describeDestination(dest)}</td>
+                <td>
+                  {describeDestination(dest)}
+                  {dest.site && dest.site !== describeDestination(dest) && (
+                    <span className="site">{dest.site}</span>
+                  )}
+                </td>
                 <td>{countryName(dest.country) ?? '—'}</td>
                 <td>{dest.service}</td>
                 <td className="mono">{technicalAddress(dest)}</td>
                 <td>{dest.connections}</td>
+                <td className="nowrap">
+                  {dest.sent || dest.received
+                    ? `↓ ${formatBytes(dest.received)} ↑ ${formatBytes(dest.sent)}`
+                    : '—'}
+                </td>
               </tr>
             ))}
           </tbody>
