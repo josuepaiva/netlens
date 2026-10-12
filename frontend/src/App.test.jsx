@@ -54,6 +54,35 @@ describe('App', () => {
     expect(await screen.findByRole('status')).toHaveTextContent(message)
   })
 
+  it('shows the traffic of the whole PC', async () => {
+    render(<App fetchImpl={() => jsonResponse(snapshot)} />)
+    expect(
+      await screen.findByText('Este PC: agora ↓ 1 KB/s ↑ 0 B/s · total ↓ 5 MB ↑ 1,5 KB'),
+    ).toBeInTheDocument()
+  })
+
+  it('explains when traffic capture is unavailable', async () => {
+    const body = {
+      ...snapshot,
+      traffic_capture: { status: 'unavailable', detail: 'O Npcap não está instalado.' },
+    }
+    render(<App fetchImpl={() => jsonResponse(body)} />)
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Não dá para medir quantos dados cada programa usa. O Npcap não está instalado.',
+    )
+    expect(screen.getByText('Google Chrome')).toBeInTheDocument()
+  })
+
+  it('filters by site name', async () => {
+    render(<App fetchImpl={() => jsonResponse(snapshot)} />)
+    await screen.findByText('Google Chrome')
+
+    await userEvent.type(screen.getByLabelText('Buscar'), 'mail.google')
+
+    expect(screen.getByText('Google Chrome')).toBeInTheDocument()
+    expect(screen.queryByText('Spotify')).not.toBeInTheDocument()
+  })
+
   it('filters by country name', async () => {
     render(<App fetchImpl={() => jsonResponse(snapshot)} />)
     await screen.findByText('Google Chrome')

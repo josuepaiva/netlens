@@ -2,11 +2,14 @@
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from socket import SOCK_DGRAM
 
 import psutil
 
 from .friendly import company_for_host, friendly_app, network_kind, service_for_port
 from .ipdb import pretty_org
+
+TRAFFIC_FIELDS = ("sent", "received", "sent_rate", "received_rate")
 
 
 @dataclass(frozen=True)
@@ -44,6 +47,21 @@ def read_connections(ps=psutil):
     return result
 
 
+def read_port_owners(ps=psutil):
+    """{("tcp"|"udp", porta local): nome do processo} de todos os sockets abertos, inclusive UDP."""
+    names = {}
+    owners = {}
+    for conn in ps.net_connections(kind="inet"):
+        if not conn.laddr or conn.status in CLOSED_STATUSES:
+            continue
+        pid = conn.pid or 0
+        if pid not in names:
+            names[pid] = _process_name(ps, pid)
+        proto = "udp" if conn.type == SOCK_DGRAM else "tcp"
+        owners[(proto, conn.laddr.port)] = names[pid]
+    return owners
+
+
 def _process_name(ps, pid):
     if pid == 0:
         return None
@@ -53,56 +71,85 @@ def _process_name(ps, pid):
         return None
 
 
-def _no_owner(ip):
+def _nothing(ip):
     return None
 
 
-def build_snapshot(connections, resolve_host, lookup_owner=_no_owner, include_this_pc=False, now=None):
-    """Transforma conexoes cruas no resumo que a interface mostra."""
+def build_snapshot(
+    connections,
+    resolve_host,
+    lookup_owner=_nothing,
+    include_this_pc=False,
+    now=None,
+    usage=None,
+    site_for=_nothing,
+):
+    """Transforma conexoes cruas (e, se houver, o trafego capturado) no resumo que a interface mostra."""
     apps = {}
-    for conn in connections:
-        kind = network_kind(conn.remote_ip)
-        if kind == "este_pc" and not include_this_pc:
-            continue
 
-        name, category = friendly_app(conn.process_name)
-        app = apps.setdefault(
+    def get_app(name, category, process):
+        return apps.setdefault(
             name,
             {
                 "name": name,
                 "category": category,
-                "process": conn.process_name,
+                "process": process,
                 "pids": set(),
                 "destinations": {},
             },
         )
-        app["pids"].add(conn.pid)
 
-        key = (conn.remote_ip, conn.remote_port)
+    def get_destination(app, ip, port, kind, proto="tcp"):
+        key = (ip, port)
         dest = app["destinations"].get(key)
         if dest is None:
             internet = kind == "internet"
-            host = resolve_host(conn.remote_ip) if internet else None
-            owner = lookup_owner(conn.remote_ip) if internet else None
+            host = resolve_host(ip) if internet else None
+            site = site_for(ip) if internet else None
+            owner = lookup_owner(ip) if internet else None
             dest = {
-                "ip": conn.remote_ip,
-                "port": conn.remote_port,
+                "ip": ip,
+                "port": port,
+                "site": site,
                 "host": host,
-                "company": _describe_owner(kind, host, owner),
+                "company": _describe_owner(kind, site, host, owner),
                 "country": owner.country if owner else None,
                 "network_owner": owner.org if owner else None,
-                "service": service_for_port(conn.remote_port),
+                "service": service_for_port(port, proto),
                 "network": kind,
                 "connections": 0,
             }
             app["destinations"][key] = dest
-        dest["connections"] += 1
+        return dest
+
+    for conn in connections:
+        kind = network_kind(conn.remote_ip)
+        if kind == "este_pc" and not include_this_pc:
+            continue
+        name, category = friendly_app(conn.process_name)
+        app = get_app(name, category, conn.process_name)
+        app["pids"].add(conn.pid)
+        get_destination(app, conn.remote_ip, conn.remote_port, kind)["connections"] += 1
+
+    if usage is not None:
+        # Trafego sem conexao listada pelo Windows (UDP, QUIC) ou de programas que ja fecharam
+        for (name, ip, port), stats in usage.all_destinations():
+            kind = network_kind(ip)
+            if kind == "este_pc" and not include_this_pc:
+                continue
+            info = usage.apps[name]
+            app = get_app(name, info["category"], info["process"])
+            get_destination(app, ip, port, kind, stats["proto"])
 
     result = []
     for app in apps.values():
+        app_traffic = usage.app_usage(app["name"]) if usage else None
+        for dest in app["destinations"].values():
+            dest_traffic = usage.destination_usage(app["name"], dest["ip"], dest["port"]) if usage else None
+            dest.update(_traffic(dest_traffic))
         destinations = sorted(
             app["destinations"].values(),
-            key=lambda d: (-d["connections"], d["company"] or "~", d["ip"]),
+            key=lambda d: (-(d["sent"] + d["received"]), -d["connections"], d["company"] or "~", d["ip"]),
         )
         result.append(
             {
@@ -111,6 +158,7 @@ def build_snapshot(connections, resolve_host, lookup_owner=_no_owner, include_th
                 "process": app["process"],
                 "pids": sorted(app["pids"]),
                 "connections": sum(d["connections"] for d in destinations),
+                **_traffic(app_traffic),
                 "unknown_destinations": sum(
                     1 for d in destinations if d["network"] == "internet" and d["company"] is None
                 ),
@@ -118,33 +166,38 @@ def build_snapshot(connections, resolve_host, lookup_owner=_no_owner, include_th
                 "destinations": destinations,
             }
         )
-    result.sort(key=lambda a: (-a["connections"], a["name"].lower()))
+    result.sort(key=lambda a: (-(a["sent"] + a["received"]), -a["connections"], a["name"].lower()))
 
     return {
         "generated_at": (now or datetime.now(timezone.utc)).isoformat(),
         "totals": {
             "apps": len(result),
             "connections": sum(a["connections"] for a in result),
+            **{field: sum(a[field] for a in result) for field in TRAFFIC_FIELDS},
         },
         "apps": result,
     }
 
 
-def _describe_owner(kind, host, owner):
+def _traffic(stats):
+    return {field: (stats or {}).get(field, 0) for field in TRAFFIC_FIELDS}
+
+
+def _describe_owner(kind, site, host, owner):
     if kind == "local":
         return "Sua rede local (roteador, outros aparelhos da casa)"
     if kind == "este_pc":
         return "Este computador"
-    company = company_for_host(host)
+    company = company_for_host(site) or company_for_host(host)
     if company or owner is None:
         return company
     return company_for_host(owner.org) or pretty_org(owner.org)
 
 
 def _countries_by_weight(destinations):
-    """Paises dos destinos, do que tem mais conexoes para o que tem menos."""
+    """Paises dos destinos, do que mais trafega (ou tem mais conexoes) para o que menos."""
     weight = {}
     for d in destinations:
         if d["country"]:
-            weight[d["country"]] = weight.get(d["country"], 0) + d["connections"]
+            weight[d["country"]] = weight.get(d["country"], 0) + d["sent"] + d["received"] + d["connections"]
     return sorted(weight, key=lambda c: (-weight[c], c))

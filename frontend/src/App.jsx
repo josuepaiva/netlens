@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import AppCard from './components/AppCard.jsx'
 import { countryName } from './countries.js'
+import { describeTraffic } from './format.js'
 import { useSnapshot } from './hooks/useSnapshot.js'
 
 const IP_DATABASE_NOTICES = {
@@ -19,7 +20,14 @@ export function filterApps(apps, query) {
       app.name,
       app.category,
       app.process,
-      ...app.destinations.flatMap((d) => [d.company, d.host, d.ip, d.network_owner, countryName(d.country)]),
+      ...app.destinations.flatMap((d) => [
+        d.company,
+        d.site,
+        d.host,
+        d.ip,
+        d.network_owner,
+        countryName(d.country),
+      ]),
     ]
       .filter(Boolean)
       .some((text) => text.toLowerCase().includes(q)),
@@ -41,6 +49,9 @@ export default function App({ fetchImpl }) {
             {data.totals.apps} programas com {data.totals.connections} conexões abertas agora
             {paused && ' (pausado)'}
           </p>
+        )}
+        {data && describeTraffic(data.totals) && (
+          <p className="totals traffic">Este PC: {describeTraffic(data.totals)}</p>
         )}
       </header>
 
@@ -68,6 +79,12 @@ export default function App({ fetchImpl }) {
       {data && IP_DATABASE_NOTICES[data.ip_database] && (
         <p role="status" className="notice">
           {IP_DATABASE_NOTICES[data.ip_database]}
+        </p>
+      )}
+
+      {data?.traffic_capture?.status === 'unavailable' && (
+        <p role="status" className="notice">
+          Não dá para medir quantos dados cada programa usa. {data.traffic_capture.detail}
         </p>
       )}
 

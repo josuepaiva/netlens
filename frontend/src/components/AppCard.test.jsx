@@ -34,14 +34,26 @@ describe('AppCard', () => {
       .map((row) => within(row).getAllByRole('cell').map((cell) => cell.textContent))
     expect(cells).toEqual([
       [
-        'Google',
+        'Googlemail.google.com',
         'Estados Unidos',
         'Conexão segura (HTTPS)',
         'gru14s01-in-f14.1e100.net · rede GOOGLE (142.250.79.46:443)',
         '2',
+        '↓ 5 MB ↑ 1,5 KB',
       ],
-      ['Servidor não identificado', '—', 'Porta 8443', '(52.1.2.3:8443)', '1'],
+      ['Servidor não identificado', '—', 'Porta 8443', '(52.1.2.3:8443)', '1', '—'],
     ])
+    expect(screen.getByText('mail.google.com')).toHaveClass('site')
+  })
+
+  it('shows the current speed and totals of the app', () => {
+    render(<AppCard app={chrome} />)
+    expect(screen.getByText('agora ↓ 1 KB/s ↑ 0 B/s · total ↓ 5 MB ↑ 1,5 KB')).toBeInTheDocument()
+  })
+
+  it('shows no traffic line when nothing was measured', () => {
+    render(<AppCard app={snapshot.apps[1]} />)
+    expect(screen.queryByText(/total ↓/)).not.toBeInTheDocument()
   })
 
   it('omits the country part when no destination has one', () => {
@@ -72,8 +84,9 @@ describe('AppCard', () => {
 })
 
 describe('describeDestination', () => {
-  it('prefers company, then host, then a friendly fallback', () => {
-    expect(describeDestination({ company: 'Google', host: 'x' })).toBe('Google')
+  it('prefers company, then site, then host, then a friendly fallback', () => {
+    expect(describeDestination({ company: 'Google', site: 'a.com', host: 'x' })).toBe('Google')
+    expect(describeDestination({ company: null, site: 'a.com', host: 'x' })).toBe('a.com')
     expect(describeDestination({ company: null, host: 'srv.example.com' })).toBe('srv.example.com')
     expect(describeDestination({ company: null, host: null })).toBe('Servidor não identificado')
   })

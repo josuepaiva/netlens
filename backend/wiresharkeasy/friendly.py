@@ -151,7 +151,9 @@ def company_for_host(host):
     return None
 
 
-def service_for_port(port):
+def service_for_port(port, proto="tcp"):
+    if proto == "udp" and port == 443:
+        return "Conexão segura (QUIC)"
     return KNOWN_SERVICES.get(port, f"Porta {port}")
 
 
