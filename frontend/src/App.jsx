@@ -1,0 +1,95 @@
+import { useState } from 'react'
+import AppCard from './components/AppCard.jsx'
+import { countryName } from './countries.js'
+import { useSnapshot } from './hooks/useSnapshot.js'
+
+const IP_DATABASE_NOTICES = {
+  loading: 'Carregando a base de empresas e países…',
+  missing:
+    'A base de empresas e países não foi encontrada, então muitos servidores aparecem como "não identificados". Rode "python -m wiresharkeasy.ipdb" na pasta backend para baixá-la.',
+  error:
+    'A base de empresas e países está corrompida. Rode "python -m wiresharkeasy.ipdb" na pasta backend para baixá-la de novo.',
+}
+
+export function filterApps(apps, query) {
+  const q = query.trim().toLowerCase()
+  if (!q) return apps
+  return apps.filter((app) =>
+    [
+      app.name,
+      app.category,
+      app.process,
+      ...app.destinations.flatMap((d) => [d.company, d.host, d.ip, d.network_owner, countryName(d.country)]),
+    ]
+      .filter(Boolean)
+      .some((text) => text.toLowerCase().includes(q)),
+  )
+}
+
+export default function App({ fetchImpl }) {
+  const [query, setQuery] = useState('')
+  const [includeThisPc, setIncludeThisPc] = useState(false)
+  const { data, error, paused, setPaused } = useSnapshot({ includeThisPc, fetchImpl })
+  const apps = data ? filterApps(data.apps, query) : []
+
+  return (
+    <main>
+      <header>
+        <h1>O que está usando a sua internet?</h1>
+        {data && (
+          <p className="totals">
+            {data.totals.apps} programas com {data.totals.connections} conexões abertas agora
+            {paused && ' (pausado)'}
+          </p>
+        )}
+      </header>
+
+      <div className="toolbar">
+        <input
+          type="search"
+          placeholder="Buscar programa, empresa ou endereço…"
+          aria-label="Buscar"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <label>
+          <input
+            type="checkbox"
+            checked={includeThisPc}
+            onChange={(e) => setIncludeThisPc(e.target.checked)}
+          />
+          Mostrar conexões internas do PC
+        </label>
+        <button type="button" onClick={() => setPaused((p) => !p)}>
+          {paused ? 'Continuar' : 'Pausar'}
+        </button>
+      </div>
+
+      {data && IP_DATABASE_NOTICES[data.ip_database] && (
+        <p role="status" className="notice">
+          {IP_DATABASE_NOTICES[data.ip_database]}
+        </p>
+      )}
+
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+
+      {!data && !error && <p>Lendo as conexões…</p>}
+
+      {data && apps.length === 0 && (
+        <p className="empty">
+          {query ? 'Nenhum programa encontrado para essa busca.' : 'Nenhum programa está usando a rede agora.'}
+        </p>
+      )}
+
+      <section className="app-list">
+        {apps.map((app) => (
+          <AppCard key={app.name} app={app} />
+        ))}
+      </section>
+    </main>
+  )
+}
