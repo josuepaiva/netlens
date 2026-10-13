@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { LEVEL_LABELS } from '../alerts.js'
 import { countryName } from '../countries.js'
-import { describeTraffic, formatBytes } from '../format.js'
+import { TrafficPair, TrafficSummary } from './Traffic.jsx'
 
 function pluralize(count, singular, plural) {
   return `${count} ${count === 1 ? singular : plural}`
@@ -60,7 +60,7 @@ export default function AppCard({ app }) {
           )}
         </span>
         <span className="app-summary">{summary}</span>
-        {describeTraffic(app) && <span className="app-traffic">{describeTraffic(app)}</span>}
+        <TrafficSummary stats={app} />
       </button>
 
       {open && (
@@ -96,9 +96,7 @@ export default function AppCard({ app }) {
                 <td className="mono cell-address">{technicalAddress(dest)}</td>
                 <td className="cell-conns">{dest.connections}</td>
                 <td className="nowrap cell-data">
-                  {dest.sent || dest.received
-                    ? `↓ ${formatBytes(dest.received)} ↑ ${formatBytes(dest.sent)}`
-                    : '—'}
+                  {dest.sent || dest.received ? <TrafficPair down={dest.received} up={dest.sent} /> : '—'}
                 </td>
               </tr>
             ))}

@@ -3,6 +3,7 @@ import { LEVEL_LABELS } from '../alerts.js'
 import { formatBytes } from '../format.js'
 import { describeHistory, formatWhen } from '../history.js'
 import { useHistory } from '../hooks/useHistory.js'
+import { TrafficPair } from './Traffic.jsx'
 import UsageChart from './UsageChart.jsx'
 
 const PERIODS = [
@@ -22,7 +23,7 @@ function TopApps({ apps }) {
             <div className="share-head">
               <strong>{app.name}</strong>
               <span className="muted">
-                ↓ {formatBytes(app.received)} ↑ {formatBytes(app.sent)} · {Math.round(app.share * 100)}%
+                <TrafficPair down={app.received} up={app.sent} /> · {Math.round(app.share * 100)}%
               </span>
             </div>
             <div className="share-track">

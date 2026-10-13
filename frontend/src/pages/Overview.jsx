@@ -1,5 +1,6 @@
 import { LEVEL_LABELS } from '../alerts.js'
 import LiveChart, { LiveLegend } from '../components/LiveChart.jsx'
+import { Arrow, TrafficPair } from '../components/Traffic.jsx'
 import { describeDestination } from '../components/AppCard.jsx'
 import { countryName } from '../countries.js'
 import { formatBytes, formatRate } from '../format.js'
@@ -62,7 +63,7 @@ export default function Overview({ data, onNavigate, onSelectApp }) {
         <Tile
           label="Usado hoje"
           value={formatBytes((today?.received ?? 0) + (today?.sent ?? 0))}
-          sub={`↓ ${formatBytes(today?.received ?? 0)} · ↑ ${formatBytes(today?.sent ?? 0)}`}
+          sub={<TrafficPair down={today?.received ?? 0} up={today?.sent ?? 0} sep=" · " />}
         />
         <Tile
           label="Programas conectados"
@@ -159,14 +160,14 @@ export default function Overview({ data, onNavigate, onSelectApp }) {
                     </td>
                     <td className="cell-country">{countryName(dest.country) ?? '—'}</td>
                     <td className="num cell-down">
-                      <span className="cell-arrow" aria-hidden="true">
-                        ↓{' '}
+                      <span className="cell-arrow">
+                        <Arrow dir="down" />{' '}
                       </span>
                       {formatBytes(dest.received)}
                     </td>
                     <td className="num cell-up">
-                      <span className="cell-arrow" aria-hidden="true">
-                        ↑{' '}
+                      <span className="cell-arrow">
+                        <Arrow dir="up" />{' '}
                       </span>
                       {formatBytes(dest.sent)}
                     </td>

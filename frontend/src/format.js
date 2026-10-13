@@ -16,14 +16,3 @@ export function formatBytes(bytes) {
 export function formatRate(bytesPerSecond) {
   return `${formatBytes(bytesPerSecond)}/s`
 }
-
-/** Resumo de trafego para um programa ou para o PC; null se nada passou. */
-export function describeTraffic({ sent, received, sent_rate: sentRate, received_rate: receivedRate }) {
-  if (!sent && !received) return null
-  const parts = []
-  if (receivedRate || sentRate) {
-    parts.push(`agora ↓ ${formatRate(receivedRate)} ↑ ${formatRate(sentRate)}`)
-  }
-  parts.push(`total ↓ ${formatBytes(received)} ↑ ${formatBytes(sent)}`)
-  return parts.join(' · ')
-}
