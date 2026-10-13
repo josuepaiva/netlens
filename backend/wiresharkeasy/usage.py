@@ -20,8 +20,12 @@ class UsageTracker:
         self.destinations = {}  # (nome, ip, porta) -> {proto, sent, ..., active}
 
     def update(self, deltas, port_owners):
-        """deltas: {Flow: (enviados, recebidos)}; port_owners: {(proto, porta local): nome do processo}."""
+        """deltas: {Flow: (enviados, recebidos)}; port_owners: {(proto, porta local): nome do processo}.
+
+        Devolve o que cada programa trocou nesta atualizacao: {(nome, categoria): (enviados, recebidos)}.
+        """
         now = self._clock()
+        per_app = {}
         elapsed = max(now - self._last, 0.001) if self._last is not None else None
         self._last = now
 
@@ -50,6 +54,11 @@ class UsageTracker:
                 if elapsed:
                     stats["sent_rate"] += sent / elapsed
                     stats["received_rate"] += received / elapsed
+
+            app_sent, app_received = per_app.get((name, app["category"]), (0, 0))
+            per_app[(name, app["category"])] = (app_sent + sent, app_received + received)
+
+        return per_app
 
     def app_usage(self, name):
         return self.apps.get(name) or _empty()

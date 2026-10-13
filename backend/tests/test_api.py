@@ -1,7 +1,11 @@
+import time
+
+import pytest
 from fastapi.testclient import TestClient
 
 from wiresharkeasy.api import create_app
 from wiresharkeasy.collector import RawConnection
+from wiresharkeasy.history import HistoryStore
 from wiresharkeasy.ipdb import IpOwner
 from wiresharkeasy.sniffer import Flow
 
@@ -36,7 +40,7 @@ class FakeCapture:
         return self._sites.get(ip)
 
 
-def client_with(read, ipdb=None, capture=None, owners=None):
+def client_with(read, ipdb=None, capture=None, owners=None, history=None):
     return TestClient(
         create_app(
             read=read,
@@ -44,6 +48,8 @@ def client_with(read, ipdb=None, capture=None, owners=None):
             ipdb=ipdb or FakeIpDb(),
             capture=capture or FakeCapture(),
             read_owners=lambda: owners or {},
+            history=history or HistoryStore(":memory:"),
+            background=False,
         )
     )
 
@@ -172,6 +178,70 @@ def test_suspicious_folder_alert_survives_the_program_closing():
     assert body["apps"][0]["path"] == exe
     assert "pasta-suspeita:xyz" in [a["id"] for a in body["alerts"]]
     assert body["apps"][0]["alert_level"] == "perigo"
+
+
+def test_traffic_and_alerts_are_saved_to_history():
+    capture = FakeCapture(deltas={Flow("tcp", 50000, "5.9.1.1", 443): (150 * 1024 * 1024, 1000)})
+    client = client_with(
+        lambda: [RawConnection(10, "xyz.exe", "5.9.1.1", 443, "ESTABLISHED")],
+        capture=capture,
+        owners={("tcp", 50000): "xyz.exe"},
+    )
+    client.get("/api/snapshot")
+
+    history = client.get("/api/history?days=1").json()
+    assert history["apps"][0]["name"] == "xyz"
+    assert history["totals"] == {"sent": 150 * 1024 * 1024, "received": 1000}
+    assert [a["id"] for a in history["alerts"]] == ["envio-desconhecido:xyz", "servidor-desconhecido:xyz"]
+
+
+@pytest.mark.parametrize("days", ["0", "91", "uma-semana"])
+def test_history_rejects_invalid_periods(days):
+    assert client_with(lambda: []).get(f"/api/history?days={days}").status_code == 422
+
+
+def test_background_loop_records_without_any_request(monkeypatch):
+    monkeypatch.setattr("wiresharkeasy.api.TICK_SECONDS", 0.01)
+    capture = FakeCapture(deltas={Flow("tcp", 50000, "1.1.1.1", 443): (10, 20)})
+    history = HistoryStore(":memory:")
+    app = create_app(
+        read=lambda: [],
+        resolver=StaticResolver(),
+        ipdb=FakeIpDb(),
+        capture=capture,
+        read_owners=lambda: {("tcp", 50000): "chrome.exe"},
+        history=history,
+    )
+    with TestClient(app):  # o "with" liga o laco de fundo
+        deadline = time.monotonic() + 2
+        while time.monotonic() < deadline and not history.summary(1)["apps"]:
+            time.sleep(0.01)
+    assert history.summary(1)["totals"] == {"sent": 10, "received": 20}
+
+
+def test_background_loop_survives_a_failing_read(monkeypatch):
+    monkeypatch.setattr("wiresharkeasy.api.TICK_SECONDS", 0.01)
+    calls = []
+
+    def flaky():
+        calls.append(1)
+        if len(calls) < 3:
+            raise PermissionError("acesso negado")
+        return []
+
+    app = create_app(
+        read=flaky,
+        resolver=StaticResolver(),
+        ipdb=FakeIpDb(),
+        capture=FakeCapture(),
+        read_owners=lambda: {},
+        history=HistoryStore(":memory:"),
+    )
+    with TestClient(app):
+        deadline = time.monotonic() + 2
+        while time.monotonic() < deadline and len(calls) < 4:
+            time.sleep(0.01)
+    assert len(calls) >= 4
 
 
 def test_snapshot_without_problems_has_empty_alerts():
