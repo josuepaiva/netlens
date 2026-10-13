@@ -2,12 +2,13 @@ import { formatBytes } from './format.js'
 
 const WEEKDAYS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
 
-/** '14' -> '14h'; '2026-10-12' -> 'seg 12/10' */
-export function pointLabel(key, unit) {
+/** '14' -> '14h'; '2026-10-12' -> 'seg 12/10' (ou '12/10' com short, para caber no eixo) */
+export function pointLabel(key, unit, { short = false } = {}) {
   if (unit === 'hour') return `${Number(key)}h`
   const [year, month, day] = key.split('-').map(Number)
-  const weekday = WEEKDAYS[new Date(year, month - 1, day).getDay()]
-  return `${weekday} ${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}`
+  const date = `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}`
+  if (short) return date
+  return `${WEEKDAYS[new Date(year, month - 1, day).getDay()]} ${date}`
 }
 
 const PERIOD_TEXT = { 1: 'Hoje', 7: 'Nos últimos 7 dias', 30: 'Nos últimos 30 dias' }

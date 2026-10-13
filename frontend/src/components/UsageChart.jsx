@@ -103,7 +103,7 @@ export default function UsageChart({ series, unit }) {
           </div>
           <div className="bar-labels" aria-hidden="true">
             {series.map((p, i) => (
-              <span key={p.key}>{i % labelEvery === 0 ? pointLabel(p.key, unit) : ''}</span>
+              <span key={p.key}>{i % labelEvery === 0 ? pointLabel(p.key, unit, { short: true }) : ''}</span>
             ))}
           </div>
         </div>
