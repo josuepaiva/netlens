@@ -47,8 +47,11 @@ describe('AppCard', () => {
   })
 
   it('shows the current speed and totals of the app', () => {
-    render(<AppCard app={chrome} />)
-    expect(screen.getByText('agora ↓ 1 KB/s ↑ 0 B/s · total ↓ 5 MB ↑ 1,5 KB')).toBeInTheDocument()
+    const { container } = render(<AppCard app={chrome} />)
+    const traffic = container.querySelector('.app-traffic')
+    expect(traffic).toHaveTextContent('agora ↓ 1 KB/s ↑ 0 B/s · total ↓ 5 MB ↑ 1,5 KB')
+    expect(traffic.querySelectorAll('.arrow-down')).toHaveLength(2)
+    expect(traffic.querySelectorAll('.arrow-up')).toHaveLength(2)
   })
 
   it('marks apps with warnings or danger, but not info', () => {
