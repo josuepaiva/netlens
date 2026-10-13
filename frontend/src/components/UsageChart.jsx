@@ -2,7 +2,15 @@ import { useState } from 'react'
 import { formatBytes } from '../format.js'
 import { pointLabel } from '../history.js'
 
-/** Barras de uma serie so (total por hora ou por dia), com tooltip e versao em tabela. */
+const SERIES = [
+  { key: 'received', label: 'Baixado (entrada)', className: 'seg-down', swatch: 'swatch-down' },
+  { key: 'sent', label: 'Enviado (saída)', className: 'seg-up', swatch: 'swatch-up' },
+]
+
+/**
+ * Barras empilhadas por hora ou por dia: baixado na base, enviado em cima.
+ * Altura total = baixado + enviado; tooltip e versao em tabela trazem os dois valores.
+ */
 export default function UsageChart({ series, unit }) {
   const [hovered, setHovered] = useState(null)
   const [asTable, setAsTable] = useState(false)
@@ -10,12 +18,20 @@ export default function UsageChart({ series, unit }) {
   const max = Math.max(...totals, 0)
   // Rotulos do eixo: no maximo ~8, para nao embolar
   const labelEvery = Math.max(1, Math.ceil(series.length / 8))
-  const caption = unit === 'hour' ? 'Uso por hora (baixado + enviado)' : 'Uso por dia (baixado + enviado)'
+  const caption = unit === 'hour' ? 'Dados por hora' : 'Dados por dia'
 
   return (
     <figure className="usage-chart">
       <figcaption>
         <span>{caption}</span>
+        <span className="legend">
+          {SERIES.map(({ key, label, swatch }) => (
+            <span key={key}>
+              <span className={`swatch ${swatch}`} aria-hidden="true" />
+              {label}
+            </span>
+          ))}
+        </span>
         <button type="button" className="link" onClick={() => setAsTable((v) => !v)}>
           {asTable ? 'Ver como gráfico' : 'Ver como tabela'}
         </button>
@@ -28,6 +44,7 @@ export default function UsageChart({ series, unit }) {
               <th>{unit === 'hour' ? 'Hora' : 'Dia'}</th>
               <th>Baixado</th>
               <th>Enviado</th>
+              <th>Total</th>
             </tr>
           </thead>
           <tbody>
@@ -36,6 +53,7 @@ export default function UsageChart({ series, unit }) {
                 <td>{pointLabel(p.key, unit)}</td>
                 <td>{formatBytes(p.received)}</td>
                 <td>{formatBytes(p.sent)}</td>
+                <td>{formatBytes(p.received + p.sent)}</td>
               </tr>
             ))}
           </tbody>
@@ -43,7 +61,11 @@ export default function UsageChart({ series, unit }) {
       ) : (
         <div className="chart-area">
           <span className="chart-max">{max > 0 ? formatBytes(max) : ''}</span>
-          <div className="bars" role="img" aria-label={`${caption}. Máximo ${formatBytes(max)}.`}>
+          <div
+            className="bars"
+            role="img"
+            aria-label={`${caption}, baixado e enviado empilhados. Máximo ${formatBytes(max)}.`}
+          >
             {series.map((p, i) => (
               <div
                 key={p.key}
@@ -52,15 +74,28 @@ export default function UsageChart({ series, unit }) {
                 onMouseLeave={() => setHovered(null)}
                 data-testid="bar-slot"
               >
-                <div
-                  className="bar"
-                  style={{ height: max > 0 ? `${(totals[i] / max) * 100}%` : '0%' }}
-                />
+                <div className="stack" style={{ height: max > 0 ? `${(totals[i] / max) * 100}%` : '0%' }}>
+                  {/* em coluna: o primeiro filho fica em cima (enviado), o ultimo na base (baixado) */}
+                  {[...SERIES].reverse().map(({ key, className }) =>
+                    p[key] > 0 ? (
+                      <div key={key} className={`seg ${className}`} style={{ flexGrow: p[key] }} />
+                    ) : null,
+                  )}
+                </div>
                 {hovered === i && (
                   <div className="chart-tooltip" role="tooltip">
-                    <strong>{pointLabel(p.key, unit)}</strong>
-                    <span>↓ baixado {formatBytes(p.received)}</span>
-                    <span>↑ enviado {formatBytes(p.sent)}</span>
+                    <span className="muted">{pointLabel(p.key, unit)}</span>
+                    {SERIES.map(({ key, label, swatch }) => (
+                      <span key={key} className="row">
+                        <span className={`swatch ${swatch}`} />
+                        <strong>{formatBytes(p[key])}</strong>
+                        <span className="muted">{label.split(' ')[0].toLowerCase()}</span>
+                      </span>
+                    ))}
+                    <span className="row">
+                      <strong>{formatBytes(totals[i])}</strong>
+                      <span className="muted">no total</span>
+                    </span>
                   </div>
                 )}
               </div>

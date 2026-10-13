@@ -12,6 +12,12 @@ export const snapshot = {
   traffic_capture: { status: 'ready', detail: null },
   windows_notifications: { status: 'ready', detail: null },
   alerts: [],
+  today: { sent: 2097152, received: 10485760 },
+  timeline: [
+    { time: '21:00:00', sent_rate: 0, received_rate: 512 },
+    { time: '21:00:02', sent_rate: 2048, received_rate: 4096 },
+    { time: '21:00:04', sent_rate: 0, received_rate: 1024 },
+  ],
   apps: [
     {
       name: 'Google Chrome',
