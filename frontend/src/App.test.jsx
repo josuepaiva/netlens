@@ -1,181 +1,194 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import App, { filterApps } from './App.jsx'
 import { historySample, jsonResponse, routedFetch, sampleAlerts, snapshot } from './testData.js'
 
-describe('App', () => {
-  it('lists the apps using the network', async () => {
+function nav(name) {
+  return within(screen.getByRole('navigation', { name: 'Seções' })).getByRole('button', { name: new RegExp(`^${name}`) })
+}
+
+async function openPrograms() {
+  await userEvent.click(nav('Programas'))
+}
+
+describe('App - visão geral', () => {
+  it('opens on the overview with the main numbers', async () => {
     render(<App fetchImpl={() => jsonResponse(snapshot)} />)
 
-    expect(await screen.findByText('Google Chrome')).toBeInTheDocument()
-    expect(screen.getByText('Spotify')).toBeInTheDocument()
-    expect(screen.getByText(/2 programas com 4 conexões abertas agora/)).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Visão geral' })).toBeInTheDocument()
+    expect(screen.getByText('Baixando agora').closest('.tile')).toHaveTextContent('1 KB/s')
+    expect(screen.getByText('Usado hoje').closest('.tile')).toHaveTextContent('12 MB')
+    expect(screen.getByText('Programas conectados').closest('.tile')).toHaveTextContent('2')
+    expect(screen.getByText('Alertas', { selector: '.tile-label' }).closest('.tile')).toHaveTextContent(
+      'tudo tranquilo',
+    )
   })
 
-  it('filters by company name', async () => {
+  it('shows the live chart, top programs and top destinations', async () => {
     render(<App fetchImpl={() => jsonResponse(snapshot)} />)
-    await screen.findByText('Google Chrome')
+    await screen.findByRole('heading', { name: 'Visão geral' })
 
-    await userEvent.type(screen.getByLabelText('Buscar'), 'spotify')
+    expect(screen.getByTestId('live-plot')).toHaveAccessibleName(/Agora: baixando 1 KB\/s, enviando 0 B\/s/)
+    const top = screen.getByRole('region', { name: 'Programas que mais usaram' })
+    expect(within(top).getAllByRole('listitem')[0]).toHaveTextContent('Google Chrome')
+    const table = screen.getByRole('region', { name: 'Principais destinos' })
+    expect(within(table).getAllByRole('row')[1]).toHaveTextContent('Google Chrome')
+  })
 
+  it('opens the programs page filtered when a top program is clicked', async () => {
+    render(<App fetchImpl={() => jsonResponse(snapshot)} />)
+    const top = await screen.findByRole('region', { name: 'Programas que mais usaram' })
+
+    await userEvent.click(within(top).getByRole('button', { name: /Spotify/ }))
+
+    expect(screen.getByRole('heading', { name: 'Programas' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Buscar')).toHaveValue('Spotify')
+    expect(screen.queryByText('Google Chrome')).not.toBeInTheDocument()
+  })
+
+  it('shows urgent alerts and counts them in the menu', async () => {
+    render(<App fetchImpl={() => jsonResponse({ ...snapshot, alerts: sampleAlerts })} />)
+    const panel = await screen.findByRole('region', { name: 'Alertas recentes' })
+
+    expect(within(panel).getByText('Programa desconhecido enviando dados: xyz')).toBeInTheDocument()
+    expect(within(panel).queryByText(/rastreador/)).not.toBeInTheDocument() // info fica fora do resumo
+    expect(screen.getByLabelText('1 alertas novos')).toHaveTextContent('1')
+    expect(screen.getByText('Alertas', { selector: '.tile-label' }).closest('.tile')).toHaveTextContent('1 de perigo')
+  })
+})
+
+describe('App - programas', () => {
+  it('lists the programs using the network', async () => {
+    render(<App fetchImpl={() => jsonResponse(snapshot)} />)
+    await screen.findByRole('heading', { name: 'Visão geral' })
+    await openPrograms()
+
+    expect(screen.getByText('Spotify')).toBeInTheDocument()
+    expect(screen.getAllByText('Google Chrome').length).toBeGreaterThan(0)
+  })
+
+  it('filters by company, site and country', async () => {
+    render(<App fetchImpl={() => jsonResponse(snapshot)} />)
+    await screen.findByRole('heading', { name: 'Visão geral' })
+    await openPrograms()
+
+    await userEvent.type(screen.getByLabelText('Buscar'), 'suécia')
     expect(screen.queryByText('Google Chrome')).not.toBeInTheDocument()
     expect(screen.getByText('Spotify')).toBeInTheDocument()
-  })
 
-  it('says when the search finds nothing', async () => {
-    render(<App fetchImpl={() => jsonResponse(snapshot)} />)
-    await screen.findByText('Google Chrome')
-
+    await userEvent.clear(screen.getByLabelText('Buscar'))
     await userEvent.type(screen.getByLabelText('Buscar'), 'netflix')
-
     expect(screen.getByText('Nenhum programa encontrado para essa busca.')).toBeInTheDocument()
   })
 
   it('says when nothing is using the network', async () => {
-    const empty = { ...snapshot, apps: [], totals: { apps: 0, connections: 0 } }
+    const empty = { ...snapshot, apps: [], totals: { ...snapshot.totals, apps: 0, connections: 0 } }
     render(<App fetchImpl={() => jsonResponse(empty)} />)
-
-    expect(await screen.findByText('Nenhum programa está usando a rede agora.')).toBeInTheDocument()
-  })
-
-  it('has no notice when the ip database is ready', async () => {
-    render(<App fetchImpl={() => jsonResponse(snapshot)} />)
-    await screen.findByText('Google Chrome')
-    expect(screen.queryByRole('status')).not.toBeInTheDocument()
-  })
-
-  it.each([
-    ['missing', /não foi encontrada/],
-    ['error', /está corrompida/],
-    ['loading', /Carregando a base/],
-  ])('explains the ip database state "%s"', async (state, message) => {
-    render(<App fetchImpl={() => jsonResponse({ ...snapshot, ip_database: state })} />)
-    expect(await screen.findByRole('status')).toHaveTextContent(message)
-  })
-
-  it('shows the traffic of the whole PC', async () => {
-    render(<App fetchImpl={() => jsonResponse(snapshot)} />)
-    expect(
-      await screen.findByText('Este PC: agora ↓ 1 KB/s ↑ 0 B/s · total ↓ 5 MB ↑ 1,5 KB'),
-    ).toBeInTheDocument()
-  })
-
-  it('explains when traffic capture is unavailable', async () => {
-    const body = {
-      ...snapshot,
-      traffic_capture: { status: 'unavailable', detail: 'O Npcap não está instalado.' },
-    }
-    render(<App fetchImpl={() => jsonResponse(body)} />)
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      'Não dá para medir quantos dados cada programa usa. O Npcap não está instalado.',
-    )
-    expect(screen.getByText('Google Chrome')).toBeInTheDocument()
-  })
-
-  it('shows alerts and remembers when one is dismissed', async () => {
-    const body = { ...snapshot, alerts: sampleAlerts }
-    const { unmount } = render(<App fetchImpl={() => jsonResponse(body)} />)
-
-    expect(await screen.findByText('Programa desconhecido enviando dados: xyz')).toBeInTheDocument()
-    await userEvent.click(screen.getAllByRole('button', { name: 'Entendi' })[0])
-    expect(screen.queryByText('Programa desconhecido enviando dados: xyz')).not.toBeInTheDocument()
-
-    unmount()
-    render(<App fetchImpl={() => jsonResponse(body)} />)
-    expect(await screen.findByText('Google Chrome conversou com 1 rastreador')).toBeInTheDocument()
-    expect(screen.queryByText('Programa desconhecido enviando dados: xyz')).not.toBeInTheDocument()
-  })
-
-  it('says all is clear when there are no alerts', async () => {
-    render(<App fetchImpl={() => jsonResponse(snapshot)} />)
-    expect(await screen.findByText('Nenhum comportamento estranho encontrado até agora.')).toBeInTheDocument()
-  })
-
-  it('says Windows notifications are on when the collector can send them', async () => {
-    render(<App fetchImpl={() => jsonResponse(snapshot)} />)
-    expect(await screen.findByText('Avisos do Windows ligados')).toBeInTheDocument()
-    expect(screen.queryByRole('status')).not.toBeInTheDocument()
-  })
-
-  it('explains when Windows notifications are broken', async () => {
-    const body = {
-      ...snapshot,
-      windows_notifications: { status: 'unavailable', detail: 'Não foi possível mostrar a notificação do Windows: x' },
-    }
-    render(<App fetchImpl={() => jsonResponse(body)} />)
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      'Os avisos do Windows não estão funcionando. Não foi possível mostrar a notificação do Windows: x',
-    )
-    expect(screen.queryByText('Avisos do Windows ligados')).not.toBeInTheDocument()
-  })
-
-  it('switches between the live view and the history', async () => {
-    render(
-      <App fetchImpl={routedFetch({ '/api/snapshot': snapshot, '/api/history': historySample })} />,
-    )
-    expect(await screen.findByText('Google Chrome')).toBeInTheDocument()
-
-    await userEvent.click(screen.getByRole('button', { name: 'Histórico' }))
-    expect(await screen.findByText('Quem mais usou')).toBeInTheDocument()
-    expect(screen.queryByLabelText('Buscar')).not.toBeInTheDocument()
-
-    await userEvent.click(screen.getByRole('button', { name: 'Agora' }))
-    expect(screen.getByLabelText('Buscar')).toBeInTheDocument()
-  })
-
-  it('filters by site name', async () => {
-    render(<App fetchImpl={() => jsonResponse(snapshot)} />)
-    await screen.findByText('Google Chrome')
-
-    await userEvent.type(screen.getByLabelText('Buscar'), 'mail.google')
-
-    expect(screen.getByText('Google Chrome')).toBeInTheDocument()
-    expect(screen.queryByText('Spotify')).not.toBeInTheDocument()
-  })
-
-  it('filters by country name', async () => {
-    render(<App fetchImpl={() => jsonResponse(snapshot)} />)
-    await screen.findByText('Google Chrome')
-
-    await userEvent.type(screen.getByLabelText('Buscar'), 'suécia')
-
-    expect(screen.queryByText('Google Chrome')).not.toBeInTheDocument()
-    expect(screen.getByText('Spotify')).toBeInTheDocument()
-  })
-
-  it('shows an error when the collector is down', async () => {
-    render(<App fetchImpl={() => Promise.reject(new TypeError('Failed to fetch'))} />)
-
-    expect(await screen.findByRole('alert')).toHaveTextContent('Ele está rodando?')
+    await screen.findByRole('heading', { name: 'Visão geral' })
+    await openPrograms()
+    expect(screen.getByText('Nenhum programa está usando a rede agora.')).toBeInTheDocument()
   })
 
   it('asks for internal connections when the checkbox is ticked', async () => {
     const fetchImpl = vi.fn(() => jsonResponse(snapshot))
     render(<App fetchImpl={fetchImpl} />)
-    await screen.findByText('Google Chrome')
+    await screen.findByRole('heading', { name: 'Visão geral' })
+    await openPrograms()
 
     await userEvent.click(screen.getByLabelText('Mostrar conexões internas do PC'))
 
     expect(fetchImpl).toHaveBeenLastCalledWith('/api/snapshot?include_this_pc=true')
   })
+})
+
+describe('App - alertas e histórico', () => {
+  it('dismisses alerts on the alerts page and remembers it', async () => {
+    const body = { ...snapshot, alerts: sampleAlerts }
+    const { unmount } = render(<App fetchImpl={() => jsonResponse(body)} />)
+    await screen.findByRole('heading', { name: 'Visão geral' })
+    await userEvent.click(nav('Alertas'))
+
+    await userEvent.click(screen.getAllByRole('button', { name: 'Entendi' })[0])
+    expect(screen.queryByText('Programa desconhecido enviando dados: xyz')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/alertas novos/)).not.toBeInTheDocument()
+
+    unmount()
+    render(<App fetchImpl={() => jsonResponse(body)} />)
+    await screen.findByRole('heading', { name: 'Visão geral' })
+    expect(screen.queryByLabelText(/alertas novos/)).not.toBeInTheDocument()
+  })
+
+  it('opens the history page', async () => {
+    render(<App fetchImpl={routedFetch({ '/api/snapshot': snapshot, '/api/history': historySample })} />)
+    await screen.findByRole('heading', { name: 'Visão geral' })
+
+    await userEvent.click(nav('Histórico'))
+
+    expect(screen.getByRole('heading', { name: 'Histórico', level: 1 })).toBeInTheDocument()
+    expect(await screen.findByText('Quem mais usou')).toBeInTheDocument()
+    expect(screen.getByText('Total no período').closest('.tile')).toHaveTextContent('4 MB')
+  })
+})
+
+describe('App - estado do coletor', () => {
+  it('shows the collector health in the sidebar', async () => {
+    render(<App fetchImpl={() => jsonResponse(snapshot)} />)
+    const health = await screen.findByLabelText('Estado do coletor')
+    expect(health).toHaveTextContent('Captura: funcionando')
+    expect(health).toHaveTextContent('Base de empresas: funcionando')
+    expect(health).toHaveTextContent('Avisos do Windows: funcionando')
+  })
+
+  it.each([
+    [{ ip_database: 'missing' }, /não foi encontrada/],
+    [{ ip_database: 'error' }, /está corrompida/],
+    [{ traffic_capture: { status: 'unavailable', detail: 'O Npcap não está instalado.' } }, /O Npcap não está instalado/],
+    [{ windows_notifications: { status: 'unavailable', detail: 'x' } }, /Os avisos do Windows não estão funcionando/],
+  ])('explains problems: %o', async (patch, message) => {
+    render(<App fetchImpl={() => jsonResponse({ ...snapshot, ...patch })} />)
+    expect(await screen.findByRole('status')).toHaveTextContent(message)
+  })
+
+  it('has no notice when everything works', async () => {
+    render(<App fetchImpl={() => jsonResponse(snapshot)} />)
+    await screen.findByRole('heading', { name: 'Visão geral' })
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+
+  it('shows an error when the collector is down', async () => {
+    render(<App fetchImpl={() => Promise.reject(new TypeError('Failed to fetch'))} />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ele está rodando?')
+    expect(screen.getByText('Sem conexão com o coletor')).toBeInTheDocument()
+  })
 
   it('pauses and resumes', async () => {
     render(<App fetchImpl={() => jsonResponse(snapshot)} />)
-    await screen.findByText('Google Chrome')
+    await screen.findByRole('heading', { name: 'Visão geral' })
 
     await userEvent.click(screen.getByRole('button', { name: 'Pausar' }))
-    expect(screen.getByText(/\(pausado\)/)).toBeInTheDocument()
+    expect(screen.getByText('Pausado')).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Continuar' }))
-    expect(screen.queryByText(/\(pausado\)/)).not.toBeInTheDocument()
+    expect(screen.getByText('Ao vivo')).toBeInTheDocument()
+  })
+
+  it('switches between dark and light themes', async () => {
+    render(<App fetchImpl={() => jsonResponse(snapshot)} />)
+    await screen.findByRole('heading', { name: 'Visão geral' })
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Usar tema claro' }))
+    expect(document.documentElement).toHaveAttribute('data-theme', 'light')
+    expect(localStorage.getItem('wiresharkeasy:theme')).toBe('light')
   })
 })
 
 describe('filterApps', () => {
-  it('matches app, process, host and ip, ignoring case and spaces', () => {
+  it('matches app, process, host, site and ip, ignoring case and spaces', () => {
     expect(filterApps(snapshot.apps, '  CHROME ')).toHaveLength(1)
     expect(filterApps(snapshot.apps, '1e100')).toHaveLength(1)
+    expect(filterApps(snapshot.apps, 'mail.google')).toHaveLength(1)
     expect(filterApps(snapshot.apps, '35.186')).toHaveLength(1)
     expect(filterApps(snapshot.apps, '')).toHaveLength(2)
     expect(filterApps(snapshot.apps, 'nada')).toHaveLength(0)

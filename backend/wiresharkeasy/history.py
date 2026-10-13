@@ -89,6 +89,16 @@ class HistoryStore:
             self._db.execute("DELETE FROM usage WHERE hour < ?", (limit.strftime("%Y-%m-%d %H"),))
             self._db.execute("DELETE FROM alerts WHERE last_seen < ?", (limit.strftime("%Y-%m-%d %H:%M:%S"),))
 
+    def today_totals(self):
+        """Bytes enviados e recebidos hoje (desde a meia-noite local)."""
+        today = self._clock().strftime("%Y-%m-%d")
+        with self._lock:
+            sent, received = self._db.execute(
+                "SELECT COALESCE(SUM(sent), 0), COALESCE(SUM(received), 0) FROM usage WHERE hour >= ?",
+                (f"{today} 00",),
+            ).fetchone()
+        return {"sent": sent, "received": received}
+
     def summary(self, days=7):
         """Resumo dos ultimos `days` dias (1 = so hoje, por hora)."""
         now = self._clock()

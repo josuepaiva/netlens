@@ -232,6 +232,29 @@ def test_snapshot_reports_broken_windows_notifications():
     assert body["windows_notifications"] == {"status": "unavailable", "detail": "sem PowerShell"}
 
 
+def test_snapshot_has_live_timeline_and_today_totals(monkeypatch):
+    monkeypatch.setattr("wiresharkeasy.api.TIMELINE_POINTS", 3)
+    capture = FakeCapture(deltas={Flow("tcp", 50000, "1.1.1.1", 443): (100, 2000)})
+    client = client_with(lambda: [], capture=capture, owners={("tcp", 50000): "chrome.exe"})
+
+    first = client.get("/api/snapshot").json()
+    assert len(first["timeline"]) == 1
+    assert set(first["timeline"][0]) == {"time", "sent_rate", "received_rate"}
+    assert first["today"] == {"sent": 100, "received": 2000}
+
+    for _ in range(4):
+        body = client.get("/api/snapshot").json()
+    assert len(body["timeline"]) == 3  # so os pontos mais recentes
+    assert body["timeline"][-1]["received_rate"] == 0  # sem trafego novo
+
+
+def test_timeline_stays_empty_without_capture():
+    capture = FakeCapture(status="unavailable", detail="sem Npcap")
+    body = client_with(lambda: [], capture=capture).get("/api/snapshot").json()
+    assert body["timeline"] == []
+    assert body["today"] == {"sent": 0, "received": 0}
+
+
 @pytest.mark.parametrize("days", ["0", "91", "uma-semana"])
 def test_history_rejects_invalid_periods(days):
     assert client_with(lambda: []).get(f"/api/history?days={days}").status_code == 422

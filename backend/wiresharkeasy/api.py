@@ -1,7 +1,9 @@
 """API local que a interface React consulta."""
 
 import threading
+from collections import deque
 from contextlib import asynccontextmanager
+from datetime import datetime
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query
@@ -18,6 +20,7 @@ from .usage import UsageTracker
 
 FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 TICK_SECONDS = 2
+TIMELINE_POINTS = 150  # ~5 minutos com uma leitura a cada 2 s
 
 
 def create_app(
@@ -30,6 +33,7 @@ def create_app(
     history=None,
     notifier=None,
     background=True,
+    clock=datetime.now,
 ):
     resolver = resolver or HostResolver()
     ipdb = ipdb or BackgroundIpDb()
@@ -40,6 +44,8 @@ def create_app(
     lock = threading.Lock()  # o UsageTracker nao e seguro para duas leituras ao mesmo tempo
     known_paths = {}
     stop = threading.Event()
+    # Velocidade do PC nos ultimos ~5 minutos, para o grafico ao vivo
+    timeline = deque(maxlen=TIMELINE_POINTS)
 
     def snapshot(connections, include_this_pc):
         result = build_snapshot(
@@ -61,6 +67,14 @@ def create_app(
             if capture.status == "ready":
                 history.record_usage(usage.update(capture.ledger.drain(), owners))
             result = snapshot(connections, include_this_pc=False)
+            if capture.status == "ready":
+                timeline.append(
+                    {
+                        "time": clock().strftime("%H:%M:%S"),
+                        "sent_rate": result["totals"]["sent_rate"],
+                        "received_rate": result["totals"]["received_rate"],
+                    }
+                )
             history.record_alerts(result["alerts"])
             notifier.notify(result["alerts"])
             if include_this_pc:
@@ -99,6 +113,9 @@ def create_app(
         result["ip_database"] = ipdb.status
         result["traffic_capture"] = {"status": capture.status, "detail": capture.detail}
         result["windows_notifications"] = {"status": notifier.status, "detail": notifier.detail}
+        with lock:
+            result["timeline"] = list(timeline)
+        result["today"] = history.today_totals()
         return result
 
     @app.get("/api/history")

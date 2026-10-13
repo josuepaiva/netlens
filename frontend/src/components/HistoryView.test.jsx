@@ -32,7 +32,7 @@ describe('HistoryView', () => {
     render(<HistoryView fetchImpl={() => jsonResponse(empty)} />)
 
     expect(await screen.findByText(/ainda não há dados guardados/)).toBeInTheDocument()
-    expect(screen.queryByText('Quem mais usou')).not.toBeInTheDocument()
+    expect(screen.getByText('Nenhum uso registrado neste período.')).toBeInTheDocument()
     expect(screen.getByText('Nenhum alerta neste período.')).toBeInTheDocument()
   })
 

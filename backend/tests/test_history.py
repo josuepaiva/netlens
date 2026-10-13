@@ -78,6 +78,16 @@ def test_old_usage_is_outside_the_period(store, clock):
     assert store.summary(days=30)["apps"][0]["name"] == "Chrome"
 
 
+def test_today_totals_ignore_yesterday(store, clock):
+    assert store.today_totals() == {"sent": 0, "received": 0}
+    clock.now -= timedelta(days=1)
+    store.record_usage({("Chrome", "Navegador"): (999, 999)})
+    clock.now += timedelta(days=1)
+    store.record_usage({("Chrome", "Navegador"): (5, 7)})
+    store.record_usage({("Spotify", "Música"): (0, 3)})
+    assert store.today_totals() == {"sent": 5, "received": 10}
+
+
 def test_zero_deltas_are_not_written(store):
     store.record_usage({("Chrome", "Navegador"): (0, 0)})
     store.record_usage({})
