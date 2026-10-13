@@ -2,7 +2,6 @@ import { useState } from 'react'
 import AlertsPanel from './components/AlertsPanel.jsx'
 import AppCard from './components/AppCard.jsx'
 import HistoryView from './components/HistoryView.jsx'
-import { useAlertNotifications } from './hooks/useAlertNotifications.js'
 import { useDismissedAlerts } from './hooks/useDismissedAlerts.js'
 import { countryName } from './countries.js'
 import { describeTraffic } from './format.js'
@@ -38,13 +37,12 @@ export function filterApps(apps, query) {
   )
 }
 
-export default function App({ fetchImpl, NotificationApi }) {
+export default function App({ fetchImpl }) {
   const [query, setQuery] = useState('')
   const [includeThisPc, setIncludeThisPc] = useState(false)
   const [tab, setTab] = useState('agora')
   const { data, error, paused, setPaused } = useSnapshot({ includeThisPc, fetchImpl })
   const { dismissed, dismiss } = useDismissedAlerts()
-  const notifications = useAlertNotifications(data?.alerts, NotificationApi)
   const apps = data ? filterApps(data.apps, query) : []
 
   return (
@@ -96,18 +94,16 @@ export default function App({ fetchImpl, NotificationApi }) {
             <button type="button" onClick={() => setPaused((p) => !p)}>
               {paused ? 'Continuar' : 'Pausar'}
             </button>
-            {notifications.permission === 'default' && (
-              <button type="button" onClick={notifications.enable}>
-                Ativar avisos do Windows
-              </button>
-            )}
-            {notifications.permission === 'granted' && (
-              <span className="muted">Avisos do Windows ativados</span>
-            )}
-            {notifications.permission === 'denied' && (
-              <span className="muted">Avisos do Windows bloqueados no navegador</span>
+            {data?.windows_notifications?.status === 'ready' && (
+              <span className="muted">Avisos do Windows ligados</span>
             )}
           </div>
+
+          {data?.windows_notifications?.status === 'unavailable' && (
+            <p role="status" className="notice">
+              Os avisos do Windows não estão funcionando. {data.windows_notifications.detail}
+            </p>
+          )}
 
           {data?.alerts && <AlertsPanel alerts={data.alerts} dismissed={dismissed} onDismiss={dismiss} />}
 

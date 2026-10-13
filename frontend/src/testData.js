@@ -10,6 +10,7 @@ export const snapshot = {
   },
   ip_database: 'ready',
   traffic_capture: { status: 'ready', detail: null },
+  windows_notifications: { status: 'ready', detail: null },
   alerts: [],
   apps: [
     {

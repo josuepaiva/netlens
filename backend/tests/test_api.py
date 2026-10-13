@@ -40,7 +40,20 @@ class FakeCapture:
         return self._sites.get(ip)
 
 
-def client_with(read, ipdb=None, capture=None, owners=None, history=None):
+class RecordingNotifier:
+    """Nunca mostra notificacoes de verdade durante os testes."""
+
+    def __init__(self):
+        self.status = "ready"
+        self.detail = None
+        self.seen = []
+
+    def notify(self, alerts):
+        self.seen.append([a["id"] for a in alerts])
+        return []
+
+
+def client_with(read, ipdb=None, capture=None, owners=None, history=None, notifier=None):
     return TestClient(
         create_app(
             read=read,
@@ -49,6 +62,7 @@ def client_with(read, ipdb=None, capture=None, owners=None, history=None):
             capture=capture or FakeCapture(),
             read_owners=lambda: owners or {},
             history=history or HistoryStore(":memory:"),
+            notifier=notifier or RecordingNotifier(),
             background=False,
         )
     )
@@ -195,6 +209,29 @@ def test_traffic_and_alerts_are_saved_to_history():
     assert [a["id"] for a in history["alerts"]] == ["envio-desconhecido:xyz", "servidor-desconhecido:xyz"]
 
 
+def test_alerts_are_handed_to_the_windows_notifier():
+    notifier = RecordingNotifier()
+    capture = FakeCapture(deltas={Flow("tcp", 50000, "5.9.1.1", 443): (150 * 1024 * 1024, 0)})
+    client = client_with(
+        lambda: [RawConnection(10, "xyz.exe", "5.9.1.1", 443, "ESTABLISHED")],
+        capture=capture,
+        owners={("tcp", 50000): "xyz.exe"},
+        notifier=notifier,
+    )
+
+    body = client.get("/api/snapshot").json()
+
+    assert notifier.seen == [["envio-desconhecido:xyz", "servidor-desconhecido:xyz"]]
+    assert body["windows_notifications"] == {"status": "ready", "detail": None}
+
+
+def test_snapshot_reports_broken_windows_notifications():
+    notifier = RecordingNotifier()
+    notifier.status, notifier.detail = "unavailable", "sem PowerShell"
+    body = client_with(lambda: [], notifier=notifier).get("/api/snapshot").json()
+    assert body["windows_notifications"] == {"status": "unavailable", "detail": "sem PowerShell"}
+
+
 @pytest.mark.parametrize("days", ["0", "91", "uma-semana"])
 def test_history_rejects_invalid_periods(days):
     assert client_with(lambda: []).get(f"/api/history?days={days}").status_code == 422
@@ -211,6 +248,7 @@ def test_background_loop_records_without_any_request(monkeypatch):
         capture=capture,
         read_owners=lambda: {("tcp", 50000): "chrome.exe"},
         history=history,
+        notifier=RecordingNotifier(),
     )
     with TestClient(app):  # o "with" liga o laco de fundo
         deadline = time.monotonic() + 2
@@ -236,6 +274,7 @@ def test_background_loop_survives_a_failing_read(monkeypatch):
         capture=FakeCapture(),
         read_owners=lambda: {},
         history=HistoryStore(":memory:"),
+        notifier=RecordingNotifier(),
     )
     with TestClient(app):
         deadline = time.monotonic() + 2
