@@ -861,6 +861,8 @@ button.tile:hover {
 
 .usage-chart figcaption {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 8px;
@@ -897,15 +899,45 @@ button.tile:hover {
   justify-content: center;
 }
 
-.bar {
+/* barras empilhadas: 2px de "vao" na cor da superficie entre os segmentos,
+   ponta arredondada so no topo da pilha, base reta */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   width: 100%;
   max-width: 24px;
-  border-radius: 4px 4px 0 0;
-  background: var(--accent);
 }
 
-.bar-slot:hover .bar {
-  opacity: 0.8;
+.seg {
+  flex-basis: 0;
+  min-height: 1px;
+}
+
+.stack .seg:first-child {
+  border-radius: 4px 4px 0 0;
+}
+
+.seg-down,
+.swatch-down {
+  background: var(--series-down);
+}
+
+.seg-up,
+.swatch-up {
+  background: var(--series-up);
+}
+
+.swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  flex: none;
+}
+
+.bar-slot:hover .stack {
+  filter: brightness(1.15);
 }
 
 .bar-slot .chart-tooltip {
