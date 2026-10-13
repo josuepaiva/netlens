@@ -64,7 +64,7 @@ export default function AppCard({ app }) {
       </button>
 
       {open && (
-        <table className="destinations">
+        <table className="destinations app-destinations">
           <thead>
             <tr>
               <th>Com quem</th>
@@ -80,7 +80,7 @@ export default function AppCard({ app }) {
           <tbody>
             {app.destinations.map((dest) => (
               <tr key={`${dest.ip}:${dest.port}`} className={dest.company ? '' : 'unknown'}>
-                <td>
+                <td className="cell-who">
                   {describeDestination(dest)}
                   {dest.site && dest.site !== describeDestination(dest) && (
                     <span className="site">{dest.site}</span>
@@ -91,11 +91,11 @@ export default function AppCard({ app }) {
                     </span>
                   )}
                 </td>
-                <td>{countryName(dest.country) ?? '—'}</td>
-                <td>{dest.service}</td>
-                <td className="mono">{technicalAddress(dest)}</td>
-                <td>{dest.connections}</td>
-                <td className="nowrap">
+                <td className="cell-country">{countryName(dest.country) ?? '—'}</td>
+                <td className="cell-service">{dest.service}</td>
+                <td className="mono cell-address">{technicalAddress(dest)}</td>
+                <td className="cell-conns">{dest.connections}</td>
+                <td className="nowrap cell-data">
                   {dest.sent || dest.received
                     ? `↓ ${formatBytes(dest.received)} ↑ ${formatBytes(dest.sent)}`
                     : '—'}

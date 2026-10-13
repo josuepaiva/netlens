@@ -136,7 +136,7 @@ export default function Overview({ data, onNavigate, onSelectApp }) {
           <p className="muted">Nenhuma conexão no momento.</p>
         ) : (
           <div className="table-wrap">
-            <table className="data-table">
+            <table className="data-table destinations-table">
               <thead>
                 <tr>
                   <th>Programa</th>
@@ -149,17 +149,27 @@ export default function Overview({ data, onNavigate, onSelectApp }) {
               <tbody>
                 {destinations.map((dest) => (
                   <tr key={`${dest.app}|${dest.ip}:${dest.port}`}>
-                    <td>{dest.app}</td>
-                    <td>
+                    <td className="cell-app">{dest.app}</td>
+                    <td className="cell-who">
                       {describeDestination(dest)}
                       {dest.tracker && <span className="badge badge-tracker">Rastreador</span>}
                       {dest.site && dest.site !== describeDestination(dest) && (
                         <span className="site">{dest.site}</span>
                       )}
                     </td>
-                    <td>{countryName(dest.country) ?? '—'}</td>
-                    <td className="num">{formatBytes(dest.received)}</td>
-                    <td className="num">{formatBytes(dest.sent)}</td>
+                    <td className="cell-country">{countryName(dest.country) ?? '—'}</td>
+                    <td className="num cell-down">
+                      <span className="cell-arrow" aria-hidden="true">
+                        ↓{' '}
+                      </span>
+                      {formatBytes(dest.received)}
+                    </td>
+                    <td className="num cell-up">
+                      <span className="cell-arrow" aria-hidden="true">
+                        ↑{' '}
+                      </span>
+                      {formatBytes(dest.sent)}
+                    </td>
                   </tr>
                 ))}
               </tbody>

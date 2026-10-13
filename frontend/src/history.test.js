@@ -8,6 +8,8 @@ describe('pointLabel', () => {
     expect(pointLabel('09', 'hour')).toBe('9h')
     expect(pointLabel('2026-10-12', 'day')).toBe('seg 12/10')
     expect(pointLabel('2026-10-04', 'day')).toBe('dom 04/10')
+    expect(pointLabel('2026-10-12', 'day', { short: true })).toBe('12/10')
+    expect(pointLabel('09', 'hour', { short: true })).toBe('9h')
   })
 })
 

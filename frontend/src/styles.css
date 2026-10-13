@@ -597,6 +597,11 @@ button.tile:hover {
   color: var(--warn-text);
 }
 
+/* setas so aparecem no layout compacto do celular (no desktop o cabecalho da coluna ja diz) */
+.cell-arrow {
+  display: none;
+}
+
 .mono {
   font-family: ui-monospace, Consolas, monospace;
   font-size: 0.78rem;
@@ -950,6 +955,7 @@ button.tile:hover {
   display: flex;
   gap: 2px;
   margin-top: 4px;
+  overflow: hidden; /* rotulo comprido nunca empurra a pagina para os lados */
 }
 
 .bar-labels span {
@@ -1072,6 +1078,120 @@ button.link {
 
   .tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* numero impar de cartoes: o ultimo ocupa a linha toda em vez de ficar sobrando */
+  .tiles:not(.tiles-3) > :last-child:nth-child(odd) {
+    grid-column: span 2;
+  }
+
+  /* os 3 totais do historico cabem lado a lado com numero menor */
+  .tiles.tiles-3 {
+    gap: 8px;
+  }
+
+  .tiles-3 .tile {
+    padding: 10px 12px;
+  }
+
+  .tiles-3 .tile-value {
+    font-size: 1.15rem;
+  }
+
+  /* tabela de destinos vira uma lista compacta: quem a esquerda, dados a direita */
+  .destinations-table thead {
+    display: none;
+  }
+
+  .destinations-table tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'app down'
+      'who up';
+    gap: 2px 12px;
+    padding: 10px 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .destinations-table tbody tr:first-child {
+    border-top: 0;
+  }
+
+  .destinations-table td {
+    padding: 0;
+    border: 0;
+  }
+
+  .destinations-table .cell-app {
+    grid-area: app;
+    color: var(--muted);
+    font-size: 0.78rem;
+  }
+
+  .destinations-table .cell-who {
+    grid-area: who;
+    font-weight: 600;
+  }
+
+  .destinations-table .cell-country {
+    display: none;
+  }
+
+  .destinations-table .cell-down {
+    grid-area: down;
+  }
+
+  .destinations-table .cell-up {
+    grid-area: up;
+  }
+
+  .destinations-table .cell-arrow {
+    display: inline;
+    color: var(--muted);
+  }
+
+  /* destinos de um programa: empresa e servico a esquerda, dados a direita */
+  .app-destinations thead {
+    display: none;
+  }
+
+  .app-destinations tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'who data'
+      'service service';
+    gap: 2px 12px;
+    padding: 10px 18px;
+    border-top: 1px solid var(--border);
+  }
+
+  .app-destinations td {
+    padding: 0;
+    border: 0;
+  }
+
+  .app-destinations .cell-who {
+    grid-area: who;
+    font-weight: 600;
+  }
+
+  .app-destinations .cell-data {
+    grid-area: data;
+    text-align: right;
+  }
+
+  .app-destinations .cell-service {
+    grid-area: service;
+    color: var(--muted);
+    font-size: 0.78rem;
+  }
+
+  .app-destinations .cell-country,
+  .app-destinations .cell-address,
+  .app-destinations .cell-conns {
+    display: none;
   }
 
   .destinations th:nth-child(4),
