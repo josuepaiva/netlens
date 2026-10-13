@@ -55,6 +55,9 @@ do próprio Windows.
 
 ## Estrutura
 
+Como o coletor funciona por dentro (fontes de dados, ciclo de 2 s, alertas,
+histórico, privacidade): [backend/README.md](backend/README.md).
+
 - `backend/` – coletor em Python (FastAPI + psutil), porta 8765
   - `collector.py` lê as conexões e agrupa por programa
   - `friendly.py` traduz executáveis, nomes de servidores e portas para português
