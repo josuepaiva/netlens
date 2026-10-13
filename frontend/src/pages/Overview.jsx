@@ -22,7 +22,7 @@ function Tile({ label, value, sub, keyClass, icon, onClick }) {
       <span className="tile-label">
         {keyClass && <span className={`key ${keyClass}`} aria-hidden="true" />}
         {icon}
-        {label}
+        <span className="tile-name">{label}</span>
       </span>
       <span className="tile-value">{value}</span>
       {sub && <span className="tile-sub">{sub}</span>}

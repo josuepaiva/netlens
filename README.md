@@ -129,6 +129,26 @@ cd backend && .venv\Scripts\python -m pytest
 cd frontend && npm test
 ```
 
+### E2E (Playwright)
+
+```bash
+cd frontend
+npx playwright install chromium   # uma vez
+npm run test:e2e
+```
+
+Os testes e2e usam o app de verdade (API, alertas, histórico, notificador e a
+interface compilada) servido por `backend/e2e_server.py` na porta **8799**, com
+as fontes de dados trocadas por cenários controlados (`frontend/e2e/scenarios.js`):
+
+- nada toca a rede do PC, o Npcap, a base de IPs real ou serviços externos;
+- o histórico de cada teste fica num banco temporário;
+- as notificações do Windows são só registradas, nunca mostradas.
+
+O `playwright.config.js` recusa rodar contra a porta 8765 (o coletor que inicia
+com o Windows), para nunca mexer no seu histórico real. O projeto `celular`
+roda os testes marcados com `@celular` num Pixel 7.
+
 ## Roadmap
 
 1. ✅ Programa → com quem está conectado (psutil + DNS reverso)

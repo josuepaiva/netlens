@@ -8,6 +8,7 @@ export default defineConfig({
     proxy: { '/api': 'http://127.0.0.1:8765' },
   },
   test: {
+    include: ['src/**/*.test.{js,jsx}'], // os e2e (e2e/*.spec.js) sao do Playwright
     environment: 'jsdom',
     setupFiles: './src/setupTests.js',
   },

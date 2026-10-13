@@ -20,7 +20,7 @@ describe('App - visão geral', () => {
     expect(screen.getByText('Baixando agora').closest('.tile')).toHaveTextContent('1 KB/s')
     expect(screen.getByText('Usado hoje').closest('.tile')).toHaveTextContent('12 MB')
     expect(screen.getByText('Programas conectados').closest('.tile')).toHaveTextContent('2')
-    expect(screen.getByText('Alertas', { selector: '.tile-label' }).closest('.tile')).toHaveTextContent(
+    expect(screen.getByText('Alertas', { selector: '.tile-name' }).closest('.tile')).toHaveTextContent(
       'tudo tranquilo',
     )
   })
@@ -54,7 +54,7 @@ describe('App - visão geral', () => {
     expect(within(panel).getByText('Programa desconhecido enviando dados: xyz')).toBeInTheDocument()
     expect(within(panel).queryByText(/rastreador/)).not.toBeInTheDocument() // info fica fora do resumo
     expect(screen.getByLabelText('1 alertas novos')).toHaveTextContent('1')
-    expect(screen.getByText('Alertas', { selector: '.tile-label' }).closest('.tile')).toHaveTextContent('1 de perigo')
+    expect(screen.getByText('Alertas', { selector: '.tile-name' }).closest('.tile')).toHaveTextContent('1 de perigo')
   })
 })
 
