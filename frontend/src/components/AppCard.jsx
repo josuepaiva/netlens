@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { LEVEL_LABELS } from '../alerts.js'
 import { countryName } from '../countries.js'
 import { describeTraffic, formatBytes } from '../format.js'
 
@@ -49,6 +50,9 @@ export default function AppCard({ app }) {
         <span className="app-title">
           <strong>{app.name}</strong>
           <span className="badge">{app.category}</span>
+          {app.alert_level && app.alert_level !== 'info' && (
+            <span className={`badge badge-${app.alert_level}`}>{LEVEL_LABELS[app.alert_level]}</span>
+          )}
           {app.unknown_destinations > 0 && (
             <span className="badge badge-warn">
               {pluralize(app.unknown_destinations, 'destino desconhecido', 'destinos desconhecidos')}
@@ -80,6 +84,11 @@ export default function AppCard({ app }) {
                   {describeDestination(dest)}
                   {dest.site && dest.site !== describeDestination(dest) && (
                     <span className="site">{dest.site}</span>
+                  )}
+                  {dest.tracker && (
+                    <span className="badge badge-tracker" title={dest.tracker}>
+                      Rastreador
+                    </span>
                   )}
                 </td>
                 <td>{countryName(dest.country) ?? '—'}</td>

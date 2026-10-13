@@ -6,6 +6,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 
+from .alerts import apply_alerts
 from .collector import build_snapshot, read_connections, read_port_owners
 from .ipdb import BackgroundIpDb
 from .resolver import HostResolver
@@ -29,6 +30,7 @@ def create_app(
     capture = capture or CaptureService(TrafficLedger()).start()
     usage = usage or UsageTracker()
     lock = threading.Lock()  # o UsageTracker nao e seguro para duas requisicoes ao mesmo tempo
+    known_paths = {}
 
     @app.get("/api/snapshot")
     def snapshot(include_this_pc: bool = False):
@@ -50,7 +52,9 @@ def create_app(
                 include_this_pc=include_this_pc,
                 usage=usage if capture.status == "ready" else None,
                 site_for=capture.ledger.site_for,
+                known_paths=known_paths,
             )
+        apply_alerts(result)
         result["ip_database"] = ipdb.status
         result["traffic_capture"] = {"status": capture.status, "detail": capture.detail}
         return result

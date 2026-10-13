@@ -129,6 +129,65 @@ KNOWN_SERVICES = {
 }
 
 
+# Dominios de rastreamento e anuncios bem conhecidos (um nome bate se for o dominio ou um subdominio dele).
+TRACKER_DOMAINS = {
+    "doubleclick.net": "Google (anúncios)",
+    "googlesyndication.com": "Google (anúncios)",
+    "googleadservices.com": "Google (anúncios)",
+    "google-analytics.com": "Google Analytics",
+    "googletagmanager.com": "Google Tag Manager",
+    "app-measurement.com": "Google (medição de apps)",
+    "connect.facebook.net": "Meta Pixel",
+    "graph.facebook.com": "Meta (rastreamento)",
+    "analytics.tiktok.com": "TikTok Pixel",
+    "ads.linkedin.com": "LinkedIn (anúncios)",
+    "px.ads.linkedin.com": "LinkedIn Insight",
+    "bat.bing.com": "Microsoft (anúncios)",
+    "clarity.ms": "Microsoft Clarity",
+    "scorecardresearch.com": "Comscore",
+    "hotjar.com": "Hotjar",
+    "hotjar.io": "Hotjar",
+    "criteo.com": "Criteo (anúncios)",
+    "criteo.net": "Criteo (anúncios)",
+    "taboola.com": "Taboola (anúncios)",
+    "outbrain.com": "Outbrain (anúncios)",
+    "adnxs.com": "Xandr (anúncios)",
+    "amazon-adsystem.com": "Amazon (anúncios)",
+    "adsrvr.org": "The Trade Desk (anúncios)",
+    "rubiconproject.com": "Magnite (anúncios)",
+    "pubmatic.com": "PubMatic (anúncios)",
+    "openx.net": "OpenX (anúncios)",
+    "casalemedia.com": "Index Exchange (anúncios)",
+    "quantserve.com": "Quantcast",
+    "chartbeat.com": "Chartbeat",
+    "segment.io": "Segment",
+    "segment.com": "Segment",
+    "mixpanel.com": "Mixpanel",
+    "amplitude.com": "Amplitude",
+    "branch.io": "Branch",
+    "appsflyer.com": "AppsFlyer",
+    "adjust.com": "Adjust",
+    "newrelic.com": "New Relic",
+    "nr-data.net": "New Relic",
+    "sentry.io": "Sentry (relatórios de erro)",
+    "omtrdc.net": "Adobe Analytics",
+    "demdex.net": "Adobe Audience Manager",
+    "mc.yandex.ru": "Yandex Metrica",
+}
+
+
+def tracker_for(*names):
+    """Nome do rastreador se algum dos nomes de servidor for de um dominio de rastreamento."""
+    for name in names:
+        if not name:
+            continue
+        lowered = name.lower().rstrip(".")
+        for domain, label in TRACKER_DOMAINS.items():
+            if lowered == domain or lowered.endswith("." + domain):
+                return label
+    return None
+
+
 def friendly_app(process_name):
     """Devolve (nome amigavel, categoria) para o executavel."""
     if not process_name:
