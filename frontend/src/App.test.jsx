@@ -92,26 +92,22 @@ describe('App', () => {
     expect(await screen.findByText('Nenhum comportamento estranho encontrado até agora.')).toBeInTheDocument()
   })
 
-  it('offers Windows notifications and sends them once enabled', async () => {
-    const shown = []
-    class FakeNotification {
-      static permission = 'default'
+  it('says Windows notifications are on when the collector can send them', async () => {
+    render(<App fetchImpl={() => jsonResponse(snapshot)} />)
+    expect(await screen.findByText('Avisos do Windows ligados')).toBeInTheDocument()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
 
-      static async requestPermission() {
-        return 'granted'
-      }
-
-      constructor(title) {
-        shown.push(title)
-      }
+  it('explains when Windows notifications are broken', async () => {
+    const body = {
+      ...snapshot,
+      windows_notifications: { status: 'unavailable', detail: 'Não foi possível mostrar a notificação do Windows: x' },
     }
-    render(
-      <App fetchImpl={() => jsonResponse({ ...snapshot, alerts: sampleAlerts })} NotificationApi={FakeNotification} />,
+    render(<App fetchImpl={() => jsonResponse(body)} />)
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Os avisos do Windows não estão funcionando. Não foi possível mostrar a notificação do Windows: x',
     )
-    await userEvent.click(await screen.findByRole('button', { name: 'Ativar avisos do Windows' }))
-
-    expect(await screen.findByText('Avisos do Windows ativados')).toBeInTheDocument()
-    expect(shown).toEqual(['Programa desconhecido enviando dados: xyz'])
+    expect(screen.queryByText('Avisos do Windows ligados')).not.toBeInTheDocument()
   })
 
   it('switches between the live view and the history', async () => {

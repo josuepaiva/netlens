@@ -41,8 +41,13 @@ Regras simples, cada uma explicando o que aconteceu e o que fazer
 | Conversa com rastreadores/anúncios conhecidos | Informação |
 
 O botão "Entendi" esconde um alerta neste navegador; ele volta se ficar mais
-grave. "Ativar avisos do Windows" mostra notificações de Atenção e Perigo
-enquanto a página estiver aberta (mesmo em segundo plano).
+grave.
+
+Alertas de Atenção e Perigo também viram **notificações do Windows**, enviadas
+pelo próprio coletor – chegam mesmo com o navegador fechado, e clicar abre o
+app. Cada alerta notifica uma vez (de novo se piorar), no máximo 5 por minuto.
+Elas aparecem com o nome "Windows PowerShell", que é quem as mostra; o modo
+"Não incomodar" do Windows pode segurá-las na Central de Notificações.
 
 Isto é um monitor, não um antivírus: malware que se injeta em um programa
 legítimo aparece com o nome desse programa, e rootkits podem esconder conexões
@@ -60,6 +65,7 @@ do próprio Windows.
   - `alerts.py` regras de alerta em português
   - `history.py` histórico em SQLite (uso por hora e alertas vistos)
   - `autostart.py` liga/desliga o início junto com o Windows
+  - `notifier.py` notificações nativas do Windows para os alertas
 - `backend/start_collector.pyw` – lançador sem janela usado no login
 - `frontend/` – interface em React (Vite)
 

@@ -11,6 +11,7 @@ from .alerts import apply_alerts
 from .collector import build_snapshot, read_connections, read_port_owners
 from .history import HistoryStore
 from .ipdb import BackgroundIpDb
+from .notifier import AlertNotifier
 from .resolver import HostResolver
 from .sniffer import CaptureService, TrafficLedger
 from .usage import UsageTracker
@@ -27,6 +28,7 @@ def create_app(
     read_owners=read_port_owners,
     usage=None,
     history=None,
+    notifier=None,
     background=True,
 ):
     resolver = resolver or HostResolver()
@@ -34,6 +36,7 @@ def create_app(
     capture = capture or CaptureService(TrafficLedger()).start()
     usage = usage or UsageTracker()
     history = history or HistoryStore()
+    notifier = notifier or AlertNotifier()
     lock = threading.Lock()  # o UsageTracker nao e seguro para duas leituras ao mesmo tempo
     known_paths = {}
     stop = threading.Event()
@@ -59,6 +62,7 @@ def create_app(
                 history.record_usage(usage.update(capture.ledger.drain(), owners))
             result = snapshot(connections, include_this_pc=False)
             history.record_alerts(result["alerts"])
+            notifier.notify(result["alerts"])
             if include_this_pc:
                 result = snapshot(connections, include_this_pc=True)
         return result
@@ -94,6 +98,7 @@ def create_app(
             ) from exc
         result["ip_database"] = ipdb.status
         result["traffic_capture"] = {"status": capture.status, "detail": capture.detail}
+        result["windows_notifications"] = {"status": notifier.status, "detail": notifier.detail}
         return result
 
     @app.get("/api/history")
