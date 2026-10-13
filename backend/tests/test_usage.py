@@ -57,6 +57,20 @@ def test_rates_drop_to_zero_when_idle_but_totals_stay():
     assert (dest["received"], dest["received_rate"]) == (500, 0)
 
 
+def test_update_returns_what_each_app_exchanged():
+    usage = UsageTracker(Clock())
+    per_app = usage.update(
+        {
+            Flow("tcp", 50000, "1.1.1.1", 443): (10, 100),
+            Flow("udp", 60000, "2.2.2.2", 443): (5, 50),
+            Flow("tcp", 50001, "3.3.3.3", 443): (1, 1),
+        },
+        OWNERS,
+    )
+    assert per_app == {("Google Chrome", "Navegador"): (15, 150), ("Spotify", "Música"): (1, 1)}
+    assert usage.update({}, OWNERS) == {}
+
+
 def test_traffic_from_closed_ports_goes_to_ended_programs():
     usage = UsageTracker(Clock())
     usage.update({Flow("tcp", 40000, "6.6.6.6", 443): (50, 0)}, OWNERS)

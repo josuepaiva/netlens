@@ -20,7 +20,8 @@ Os dados nunca saem do PC: o coletor só escuta em `127.0.0.1`.
 
 - Os bytes são os que passaram pela rede, com cabeçalhos e retransmissões –
   um download de 47,7 MB aparece como ~50 MB, como a operadora contaria.
-- Os totais contam desde que o coletor foi aberto.
+- Na aba "Agora", os totais contam desde que o coletor foi aberto; a aba
+  "Histórico" guarda tudo o que o coletor viu enquanto estava rodando.
 - Tráfego de uma porta que fechou antes da leitura seguinte (a cada 3 s) vai
   para "Programas já encerrados".
 - Se o DNS do PC é criptografado (ex.: o "Real Site" do Avast), o nome dos
@@ -57,6 +58,7 @@ do próprio Windows.
   - `sniffer.py` captura via Npcap: bytes por conexão e nomes de sites (DNS/SNI)
   - `usage.py` soma os bytes por programa e calcula a velocidade
   - `alerts.py` regras de alerta em português
+  - `history.py` histórico em SQLite (uso por hora e alertas vistos)
 - `frontend/` – interface em React (Vite)
 
 ## Rodando
@@ -111,4 +113,6 @@ cd frontend && npm test
    (um servidor do Google em São Paulo aparece como "Estados Unidos").
 3. ✅ Volume de dados por programa e nome real dos sites (Npcap: DNS/SNI)
 4. ✅ Classificação e alertas ("rastreador", "desconhecido enviando muito")
-5. Histórico
+5. ✅ Histórico: volume por programa, por hora, e registro de alertas, em
+   `backend/data/history.sqlite3` (só no PC, 90 dias). O coletor grava a cada
+   2 s em segundo plano, mesmo com a página fechada.

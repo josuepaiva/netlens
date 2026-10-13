@@ -117,6 +117,40 @@ export const sampleAlerts = [
   },
 ]
 
+export const historySample = {
+  days: 7,
+  unit: 'day',
+  start: '2026-10-06',
+  totals: { sent: 1048576, received: 3145728 },
+  series: [
+    { key: '2026-10-11', sent: 0, received: 1048576 },
+    { key: '2026-10-12', sent: 1048576, received: 2097152 },
+  ],
+  apps: [
+    { name: 'OneDrive', category: 'Armazenamento na nuvem', sent: 1048576, received: 1048576, share: 0.5 },
+    { name: 'Spotify', category: 'Música', sent: 0, received: 2097152, share: 0.5 },
+  ],
+  alerts: [
+    {
+      id: 'envio-desconhecido:xyz',
+      level: 'atencao',
+      app: 'xyz',
+      title: 'xyz enviando dados',
+      message: 'xyz já enviou 15 MB.',
+      first_seen: '2026-10-12 14:30:00',
+      last_seen: '2026-10-12 15:00:00',
+    },
+  ],
+}
+
+/** fetch falso que responde conforme a URL (snapshot ou historico). */
+export function routedFetch(routes) {
+  return (url) => {
+    const match = Object.keys(routes).find((prefix) => url.startsWith(prefix))
+    return match ? jsonResponse(routes[match]) : jsonResponse({ detail: 'não encontrado' }, 404)
+  }
+}
+
 export function jsonResponse(body, status = 200) {
   return Promise.resolve({
     ok: status >= 200 && status < 300,

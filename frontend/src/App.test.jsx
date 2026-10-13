@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import App, { filterApps } from './App.jsx'
-import { jsonResponse, sampleAlerts, snapshot } from './testData.js'
+import { historySample, jsonResponse, routedFetch, sampleAlerts, snapshot } from './testData.js'
 
 describe('App', () => {
   it('lists the apps using the network', async () => {
@@ -112,6 +112,20 @@ describe('App', () => {
 
     expect(await screen.findByText('Avisos do Windows ativados')).toBeInTheDocument()
     expect(shown).toEqual(['Programa desconhecido enviando dados: xyz'])
+  })
+
+  it('switches between the live view and the history', async () => {
+    render(
+      <App fetchImpl={routedFetch({ '/api/snapshot': snapshot, '/api/history': historySample })} />,
+    )
+    expect(await screen.findByText('Google Chrome')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Histórico' }))
+    expect(await screen.findByText('Quem mais usou')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Buscar')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Agora' }))
+    expect(screen.getByLabelText('Buscar')).toBeInTheDocument()
   })
 
   it('filters by site name', async () => {
