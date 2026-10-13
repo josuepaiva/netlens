@@ -59,6 +59,8 @@ do próprio Windows.
   - `usage.py` soma os bytes por programa e calcula a velocidade
   - `alerts.py` regras de alerta em português
   - `history.py` histórico em SQLite (uso por hora e alertas vistos)
+  - `autostart.py` liga/desliga o início junto com o Windows
+- `backend/start_collector.pyw` – lançador sem janela usado no login
 - `frontend/` – interface em React (Vite)
 
 ## Rodando
@@ -94,6 +96,22 @@ cd backend
 ```
 
 Abra http://127.0.0.1:8765.
+
+### Iniciar junto com o Windows
+
+Para o histórico e os alertas funcionarem o tempo todo, o coletor pode iniciar
+sozinho no login, sem janela (`pythonw.exe`). Fica registrado na chave de
+inicialização do seu usuário (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`),
+sem precisar de administrador:
+
+```bash
+cd backend
+.venv\Scripts\python -m wiresharkeasy.autostart install
+```
+
+`status` mostra se está ativo e `uninstall` desfaz. Sem janela, os registros vão
+para `backend/data/collector.log` (até 3 MB). Se a pasta do projeto mudar de
+lugar, rode `install` de novo.
 
 Para desenvolver a interface com recarga automática, deixe o coletor rodando e
 use `npm run dev` em `frontend/` (http://localhost:5180, com proxy para `/api`).
