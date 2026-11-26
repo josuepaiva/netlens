@@ -163,3 +163,7 @@ roda os testes marcados com `@celular` num Pixel 7.
 5. ✅ Histórico: volume por programa, por hora, e registro de alertas, em
    `backend/data/history.sqlite3` (só no PC, 90 dias). O coletor grava a cada
    2 s em segundo plano, mesmo com a página fechada.
+
+## Licença
+
+[MIT](LICENSE) © 2026 Josué Paiva
