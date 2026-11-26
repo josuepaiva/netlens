@@ -1,14 +1,14 @@
 import { defineConfig, devices } from '@playwright/test'
 
-// Servidor de cenarios (backend/e2e_server.py): app de verdade com fontes de dados falsas.
+// Scenario server (backend/e2e_server.py): the real app with fake data sources.
 const E2E_PORT = 8799
-const COLLECTOR_PORT = 8765 // o coletor de verdade, que roda junto com o Windows
+const COLLECTOR_PORT = 8765 // the real collector, which starts with Windows
 const baseURL = process.env.E2E_BASE_URL ?? `http://127.0.0.1:${E2E_PORT}`
 
 if (new URL(baseURL).port === String(COLLECTOR_PORT)) {
   throw new Error(
-    `Os testes e2e nunca rodam contra o coletor de verdade (porta ${COLLECTOR_PORT}): ` +
-      'eles trocam o cenário e apagariam o seu histórico. Use o servidor de testes na porta 8799.',
+    `The e2e tests never run against the real collector (port ${COLLECTOR_PORT}): ` +
+      'they swap the scenario and would erase your history. Use the test server on port 8799.',
   )
 }
 
@@ -16,7 +16,7 @@ const python = process.platform === 'win32' ? '..\\backend\\.venv\\Scripts\\pyth
 
 export default defineConfig({
   testDir: './e2e',
-  fullyParallel: false, // um servidor, um cenario por vez
+  fullyParallel: false, // one server, one scenario at a time
   workers: 1,
   retries: process.env.CI ? 1 : 0,
   reporter: [['list']],
@@ -28,12 +28,12 @@ export default defineConfig({
     {
       name: 'desktop',
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
-      grepInvert: /@celular/,
+      grepInvert: /@mobile/,
     },
-    { name: 'celular', use: { ...devices['Pixel 7'] }, grep: /@celular/ },
+    { name: 'mobile', use: { ...devices['Pixel 7'] }, grep: /@mobile/ },
   ],
   webServer: {
-    // Compila a interface (o servidor a serve de frontend/dist) e sobe o servidor de cenarios
+    // Builds the UI (the server serves it from frontend/dist) and starts the scenario server
     command: `npm run build && ${python} ../backend/e2e_server.py`,
     url: `${baseURL}/api/health`,
     reuseExistingServer: !process.env.CI,

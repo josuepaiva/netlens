@@ -3,11 +3,11 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from wiresharkeasy.api import create_app
-from wiresharkeasy.collector import RawConnection
-from wiresharkeasy.history import HistoryStore
-from wiresharkeasy.ipdb import IpOwner
-from wiresharkeasy.sniffer import Flow
+from netlens.api import create_app
+from netlens.collector import RawConnection
+from netlens.history import HistoryStore
+from netlens.ipdb import IpOwner
+from netlens.sniffer import Flow
 
 
 class StaticResolver:
@@ -41,7 +41,7 @@ class FakeCapture:
 
 
 class RecordingNotifier:
-    """Nunca mostra notificacoes de verdade durante os testes."""
+    """Never shows real notifications during the tests."""
 
     def __init__(self):
         self.status = "ready"
@@ -92,7 +92,7 @@ def test_snapshot_uses_ip_database():
     )
 
     dest = client.get("/api/snapshot").json()["apps"][0]["destinations"][0]
-    assert dest["company"] == "Cloudflare (rede de entrega de conteúdo)"
+    assert dest["company"] == "Cloudflare (content delivery network)"
     assert dest["country"] == "US"
 
 
@@ -125,7 +125,7 @@ def test_snapshot_includes_captured_traffic():
     assert app["destinations"][0]["site"] == "claude.ai"
     assert body["traffic_capture"] == {"status": "ready", "detail": None}
 
-    # Os totais continuam na proxima leitura, mesmo sem trafego novo
+    # Totals carry over to the next reading, even with no new traffic
     assert client.get("/api/snapshot").json()["apps"][0]["received"] == 2000
 
 
@@ -135,7 +135,7 @@ def test_app_stays_listed_after_its_connection_closes():
     client = client_with(lambda: list(connections), capture=capture, owners={("tcp", 50000): "powershell.exe"})
 
     assert client.get("/api/snapshot").json()["apps"][0]["received"] == 50_000_000
-    connections.clear()  # o download terminou
+    connections.clear()  # the download finished
 
     app = client.get("/api/snapshot").json()["apps"][0]
     assert (app["name"], app["received"], app["received_rate"], app["connections"]) == (
@@ -147,13 +147,13 @@ def test_app_stays_listed_after_its_connection_closes():
 
 
 def test_snapshot_works_when_capture_is_unavailable():
-    capture = FakeCapture(status="unavailable", detail="O Npcap não está instalado.")
+    capture = FakeCapture(status="unavailable", detail="Npcap is not installed.")
     client = client_with(
         lambda: [RawConnection(10, "chrome.exe", "142.250.79.46", 443, "ESTABLISHED")], capture=capture
     )
 
     body = client.get("/api/snapshot").json()
-    assert body["traffic_capture"] == {"status": "unavailable", "detail": "O Npcap não está instalado."}
+    assert body["traffic_capture"] == {"status": "unavailable", "detail": "Npcap is not installed."}
     assert body["apps"][0]["name"] == "Google Chrome"
     assert body["apps"][0]["received"] == 0
 
@@ -172,11 +172,11 @@ def test_snapshot_includes_alerts():
 
     body = client.get("/api/snapshot").json()
     assert [a["id"] for a in body["alerts"]] == [
-        "envio-desconhecido:xyz",
-        "pasta-suspeita:xyz",
-        "servidor-desconhecido:xyz",
+        "suspicious-folder:xyz",
+        "unknown-upload:xyz",
+        "unidentified-server:xyz",
     ]
-    assert body["apps"][0]["alert_level"] == "perigo"
+    assert body["apps"][0]["alert_level"] == "danger"
 
 
 def test_suspicious_folder_alert_survives_the_program_closing():
@@ -186,12 +186,12 @@ def test_suspicious_folder_alert_survives_the_program_closing():
     client = client_with(lambda: list(connections), capture=capture, owners={("tcp", 50000): "xyz.exe"})
 
     client.get("/api/snapshot")
-    connections.clear()  # o programa enviou e fechou
+    connections.clear()  # the program sent data and exited
 
     body = client.get("/api/snapshot").json()
     assert body["apps"][0]["path"] == exe
-    assert "pasta-suspeita:xyz" in [a["id"] for a in body["alerts"]]
-    assert body["apps"][0]["alert_level"] == "perigo"
+    assert "suspicious-folder:xyz" in [a["id"] for a in body["alerts"]]
+    assert body["apps"][0]["alert_level"] == "danger"
 
 
 def test_traffic_and_alerts_are_saved_to_history():
@@ -206,7 +206,7 @@ def test_traffic_and_alerts_are_saved_to_history():
     history = client.get("/api/history?days=1").json()
     assert history["apps"][0]["name"] == "xyz"
     assert history["totals"] == {"sent": 150 * 1024 * 1024, "received": 1000}
-    assert [a["id"] for a in history["alerts"]] == ["envio-desconhecido:xyz", "servidor-desconhecido:xyz"]
+    assert [a["id"] for a in history["alerts"]] == ["unknown-upload:xyz", "unidentified-server:xyz"]
 
 
 def test_alerts_are_handed_to_the_windows_notifier():
@@ -221,19 +221,19 @@ def test_alerts_are_handed_to_the_windows_notifier():
 
     body = client.get("/api/snapshot").json()
 
-    assert notifier.seen == [["envio-desconhecido:xyz", "servidor-desconhecido:xyz"]]
+    assert notifier.seen == [["unknown-upload:xyz", "unidentified-server:xyz"]]
     assert body["windows_notifications"] == {"status": "ready", "detail": None}
 
 
 def test_snapshot_reports_broken_windows_notifications():
     notifier = RecordingNotifier()
-    notifier.status, notifier.detail = "unavailable", "sem PowerShell"
+    notifier.status, notifier.detail = "unavailable", "no PowerShell"
     body = client_with(lambda: [], notifier=notifier).get("/api/snapshot").json()
-    assert body["windows_notifications"] == {"status": "unavailable", "detail": "sem PowerShell"}
+    assert body["windows_notifications"] == {"status": "unavailable", "detail": "no PowerShell"}
 
 
 def test_snapshot_has_live_timeline_and_today_totals(monkeypatch):
-    monkeypatch.setattr("wiresharkeasy.api.TIMELINE_POINTS", 3)
+    monkeypatch.setattr("netlens.api.TIMELINE_POINTS", 3)
     capture = FakeCapture(deltas={Flow("tcp", 50000, "1.1.1.1", 443): (100, 2000)})
     client = client_with(lambda: [], capture=capture, owners={("tcp", 50000): "chrome.exe"})
 
@@ -244,8 +244,8 @@ def test_snapshot_has_live_timeline_and_today_totals(monkeypatch):
 
     for _ in range(4):
         body = client.get("/api/snapshot").json()
-    assert len(body["timeline"]) == 3  # so os pontos mais recentes
-    assert body["timeline"][-1]["received_rate"] == 0  # sem trafego novo
+    assert len(body["timeline"]) == 3  # only the most recent points
+    assert body["timeline"][-1]["received_rate"] == 0  # no new traffic
 
 
 def test_timeline_stays_empty_without_capture():
@@ -255,13 +255,13 @@ def test_timeline_stays_empty_without_capture():
     assert body["today"] == {"sent": 0, "received": 0}
 
 
-@pytest.mark.parametrize("days", ["0", "91", "uma-semana"])
+@pytest.mark.parametrize("days", ["0", "91", "one-week"])
 def test_history_rejects_invalid_periods(days):
     assert client_with(lambda: []).get(f"/api/history?days={days}").status_code == 422
 
 
 def test_background_loop_records_without_any_request(monkeypatch):
-    monkeypatch.setattr("wiresharkeasy.api.TICK_SECONDS", 0.01)
+    monkeypatch.setattr("netlens.api.TICK_SECONDS", 0.01)
     capture = FakeCapture(deltas={Flow("tcp", 50000, "1.1.1.1", 443): (10, 20)})
     history = HistoryStore(":memory:")
     app = create_app(
@@ -273,7 +273,7 @@ def test_background_loop_records_without_any_request(monkeypatch):
         history=history,
         notifier=RecordingNotifier(),
     )
-    with TestClient(app):  # o "with" liga o laco de fundo
+    with TestClient(app):  # the "with" starts the background loop
         deadline = time.monotonic() + 2
         while time.monotonic() < deadline and not history.summary(1)["apps"]:
             time.sleep(0.01)
@@ -281,7 +281,7 @@ def test_background_loop_records_without_any_request(monkeypatch):
 
 
 def test_background_loop_survives_a_failing_read(monkeypatch):
-    monkeypatch.setattr("wiresharkeasy.api.TICK_SECONDS", 0.01)
+    monkeypatch.setattr("netlens.api.TICK_SECONDS", 0.01)
     calls = []
 
     def flaky():

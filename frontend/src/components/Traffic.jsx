@@ -6,8 +6,8 @@ const PATHS = {
 }
 
 /**
- * Seta de baixado (azul) ou enviado (laranja), nas cores das series dos graficos.
- * O desenho e decorativo; o caractere fica escondido so para leitores de tela e copiar/colar.
+ * Download (blue) or upload (orange) arrow, in the colors of the chart series.
+ * The drawing is decorative; the character stays hidden, only for screen readers and copy/paste.
  */
 export function Arrow({ dir }) {
   return (
@@ -20,7 +20,7 @@ export function Arrow({ dir }) {
   )
 }
 
-/** "↓ 161 MB ↑ 43,7 MB" com setas coloridas e numeros em destaque. */
+/** "↓ 161 MB ↑ 43.7 MB" with colored arrows and highlighted numbers. */
 export function TrafficPair({ down, up, format = formatBytes, sep = ' ' }) {
   return (
     <span className="traffic-pair">
@@ -31,7 +31,7 @@ export function TrafficPair({ down, up, format = formatBytes, sep = ' ' }) {
   )
 }
 
-/** Velocidade atual (se houver) e total de um programa ou do PC; nada se nada passou. */
+/** Current speed (if any) and total for a program or the PC; nothing if no data went through. */
 export function TrafficSummary({ stats }) {
   const { sent, received, sent_rate: sentRate, received_rate: receivedRate } = stats
   if (!sent && !received) return null
@@ -39,7 +39,7 @@ export function TrafficSummary({ stats }) {
     <span className="app-traffic">
       {(receivedRate > 0 || sentRate > 0) && (
         <>
-          agora <TrafficPair down={receivedRate} up={sentRate} format={formatRate} />
+          now <TrafficPair down={receivedRate} up={sentRate} format={formatRate} />
           {' · '}
         </>
       )}

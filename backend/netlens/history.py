@@ -1,4 +1,4 @@
-"""Historico local (SQLite) do volume de dados por programa, por hora, e dos alertas vistos."""
+"""Local history (SQLite) of data volume per program, per hour, and of the alerts seen."""
 
 import sqlite3
 import threading
@@ -12,7 +12,7 @@ KEEP_DAYS = 90
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS usage (
-    hour TEXT NOT NULL,          -- hora local, 'AAAA-MM-DD HH'
+    hour TEXT NOT NULL,          -- local time, 'YYYY-MM-DD HH'
     app TEXT NOT NULL,
     category TEXT NOT NULL,
     sent INTEGER NOT NULL DEFAULT 0,
@@ -25,10 +25,27 @@ CREATE TABLE IF NOT EXISTS alerts (
     app TEXT NOT NULL,
     title TEXT NOT NULL,
     message TEXT NOT NULL,
-    first_seen TEXT NOT NULL,   -- 'AAAA-MM-DD HH:MM:SS' local
+    first_seen TEXT NOT NULL,   -- 'YYYY-MM-DD HH:MM:SS' local
     last_seen TEXT NOT NULL
 );
 """
+
+
+_OLD_LEVELS = {"atencao": "warning", "perigo": "danger"}
+_OLD_CATEGORIES = {
+    "Navegador": "Browser",
+    "Música": "Music",
+    "Conversa": "Chat",
+    "Jogos": "Games",
+    "Armazenamento na nuvem": "Cloud storage",
+    "Programação": "Development",
+    "Assistente": "Assistant",
+    "Sistema": "System",
+    "Antivírus": "Antivirus",
+    "Placa de vídeo": "Graphics card",
+    "Periféricos": "Peripherals",
+    "Outro": "Other",
+}
 
 
 class HistoryStore:
@@ -37,16 +54,25 @@ class HistoryStore:
             path.parent.mkdir(parents=True, exist_ok=True)
         self._db = sqlite3.connect(str(path), check_same_thread=False)
         self._db.executescript(_SCHEMA)
+        self._migrate_portuguese_values()
         self._lock = threading.Lock()
         self._clock = clock
         self.prune()
+
+    def _migrate_portuguese_values(self):
+        """Histories recorded before the English translation used Portuguese levels and categories."""
+        with self._db:
+            for old, new in _OLD_LEVELS.items():
+                self._db.execute("UPDATE alerts SET level = ? WHERE level = ?", (new, old))
+            for old, new in _OLD_CATEGORIES.items():
+                self._db.execute("UPDATE OR IGNORE usage SET category = ? WHERE category = ?", (new, old))
 
     def close(self):
         with self._lock:
             self._db.close()
 
     def record_usage(self, app_deltas):
-        """app_deltas: {(nome, categoria): (enviados, recebidos)} desde a ultima gravacao."""
+        """app_deltas: {(name, category): (sent, received)} since the last write."""
         rows = [
             (self._clock().strftime("%Y-%m-%d %H"), name, category, sent, received)
             for (name, category), (sent, received) in app_deltas.items()
@@ -63,7 +89,7 @@ class HistoryStore:
             )
 
     def record_alerts(self, alerts):
-        """Guarda cada alerta uma vez; atualiza a ultima vez visto e sobe o nivel se piorou."""
+        """Stores each alert once; updates when it was last seen and raises the level if it got worse."""
         if not alerts:
             return
         now = self._clock().strftime("%Y-%m-%d %H:%M:%S")
@@ -90,7 +116,7 @@ class HistoryStore:
             self._db.execute("DELETE FROM alerts WHERE last_seen < ?", (limit.strftime("%Y-%m-%d %H:%M:%S"),))
 
     def today_totals(self):
-        """Bytes enviados e recebidos hoje (desde a meia-noite local)."""
+        """Bytes sent and received today (since local midnight)."""
         today = self._clock().strftime("%Y-%m-%d")
         with self._lock:
             sent, received = self._db.execute(
@@ -100,7 +126,7 @@ class HistoryStore:
         return {"sent": sent, "received": received}
 
     def summary(self, days=7):
-        """Resumo dos ultimos `days` dias (1 = so hoje, por hora)."""
+        """Summary of the last `days` days (1 = today only, per hour)."""
         now = self._clock()
         start = (now - timedelta(days=days - 1)).replace(hour=0, minute=0, second=0, microsecond=0)
         start_hour = start.strftime("%Y-%m-%d %H")
@@ -128,7 +154,7 @@ class HistoryStore:
                 (start.strftime("%Y-%m-%d %H:%M:%S"),),
             ).fetchall()
 
-        # Preenche os buracos com zero para o grafico nao pular horas/dias sem uso
+        # Fill the gaps with zero so the chart does not skip hours/days without usage
         totals = {key: (sent, received) for key, sent, received in series}
         if days == 1:
             keys = [f"{h:02d}" for h in range(now.hour + 1)]

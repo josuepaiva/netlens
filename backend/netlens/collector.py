@@ -1,4 +1,4 @@
-"""Le as conexoes de rede abertas e agrupa por programa."""
+"""Reads the open network connections and groups them by program."""
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -22,12 +22,12 @@ class RawConnection:
     exe: str | None = None
 
 
-# Conexoes ja encerradas que o Windows so mantem na tabela por alguns segundos.
+# Already-closed connections that Windows keeps in the table for only a few seconds.
 CLOSED_STATUSES = {"TIME_WAIT", "CLOSE"}
 
 
 def read_connections(ps=psutil):
-    """Conexoes ativas com destino remoto, ja com o nome do processo dono."""
+    """Active connections with a remote destination, already with the owning process name."""
     names = {}
     exes = {}
     result = []
@@ -52,7 +52,7 @@ def read_connections(ps=psutil):
 
 
 def read_port_owners(ps=psutil):
-    """{("tcp"|"udp", porta local): nome do processo} de todos os sockets abertos, inclusive UDP."""
+    """{("tcp"|"udp", local port): process name} for every open socket, including UDP."""
     names = {}
     owners = {}
     for conn in ps.net_connections(kind="inet"):
@@ -98,10 +98,10 @@ def build_snapshot(
     site_for=_nothing,
     known_paths=None,
 ):
-    """Transforma conexoes cruas (e, se houver, o trafego capturado) no resumo que a interface mostra.
+    """Turns raw connections (and captured traffic, if any) into the summary the UI shows.
 
-    known_paths ({nome do programa: caminho do executavel}) e atualizado aqui e guarda o
-    caminho entre leituras: um programa que ja fechou continua com o caminho conhecido.
+    known_paths ({program name: executable path}) is updated here and keeps the path
+    between reads: a program that has exited keeps its known path.
     """
     known_paths = {} if known_paths is None else known_paths
     apps = {}
@@ -144,7 +144,7 @@ def build_snapshot(
 
     for conn in connections:
         kind = network_kind(conn.remote_ip)
-        if kind == "este_pc" and not include_this_pc:
+        if kind == "this_pc" and not include_this_pc:
             continue
         name, category = friendly_app(conn.process_name)
         app = get_app(name, category, conn.process_name)
@@ -154,10 +154,10 @@ def build_snapshot(
         get_destination(app, conn.remote_ip, conn.remote_port, kind)["connections"] += 1
 
     if usage is not None:
-        # Trafego sem conexao listada pelo Windows (UDP, QUIC) ou de programas que ja fecharam
+        # Traffic with no connection listed by Windows (UDP, QUIC) or from programs that have exited
         for (name, ip, port), stats in usage.all_destinations():
             kind = network_kind(ip)
-            if kind == "este_pc" and not include_this_pc:
+            if kind == "this_pc" and not include_this_pc:
                 continue
             info = usage.apps[name]
             app = get_app(name, info["category"], info["process"])
@@ -208,9 +208,9 @@ def _traffic(stats):
 
 def _describe_owner(kind, site, host, owner):
     if kind == "local":
-        return "Sua rede local (roteador, outros aparelhos da casa)"
-    if kind == "este_pc":
-        return "Este computador"
+        return "Your local network (router, other devices at home)"
+    if kind == "this_pc":
+        return "This computer"
     company = company_for_host(site) or company_for_host(host)
     if company or owner is None:
         return company
@@ -218,7 +218,7 @@ def _describe_owner(kind, site, host, owner):
 
 
 def _countries_by_weight(destinations):
-    """Paises dos destinos, do que mais trafega (ou tem mais conexoes) para o que menos."""
+    """Destination countries, from the one with the most traffic (or connections) to the least."""
     weight = {}
     for d in destinations:
         if d["country"]:

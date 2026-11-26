@@ -4,10 +4,10 @@ from datetime import datetime, timezone
 
 import pytest
 
-from wiresharkeasy.collector import RawConnection, build_snapshot, read_connections, read_port_owners
-from wiresharkeasy.ipdb import IpOwner
-from wiresharkeasy.sniffer import Flow
-from wiresharkeasy.usage import UsageTracker
+from netlens.collector import RawConnection, build_snapshot, read_connections, read_port_owners
+from netlens.ipdb import IpOwner
+from netlens.sniffer import Flow
+from netlens.usage import UsageTracker
 
 NOW = datetime(2026, 10, 12, 12, 0, tzinfo=timezone.utc)
 HOSTS = {"142.250.79.46": "gru14s01-in-f14.1e100.net", "52.1.2.3": None}
@@ -47,7 +47,7 @@ def test_groups_connections_by_app_and_destination():
     assert google["company"] == "Google"
     assert google["host"] == "gru14s01-in-f14.1e100.net"
     assert google["connections"] == 2
-    assert google["service"] == "Conexão segura (HTTPS)"
+    assert google["service"] == "Secure connection (HTTPS)"
     assert unknown["company"] is None
 
 
@@ -75,8 +75,8 @@ def test_ip_database_names_servers_without_reverse_dns():
     assert by_ip["52.1.2.3"]["company"] == "Amazon (AWS)"
     assert by_ip["52.1.2.3"]["country"] == "US"
     assert by_ip["52.1.2.3"]["network_owner"] == "AMAZON-02"
-    assert by_ip["5.9.1.1"]["company"] == "Hetzner (hospedagem de servidores)"
-    assert by_ip["142.250.79.46"]["company"] == "Google"  # o nome do host tem prioridade
+    assert by_ip["5.9.1.1"]["company"] == "Hetzner (server hosting)"
+    assert by_ip["142.250.79.46"]["company"] == "Google"  # the host name takes priority
     assert by_ip["9.9.9.9"]["company"] is None
     assert by_ip["9.9.9.9"]["country"] is None
     assert chrome["unknown_destinations"] == 1
@@ -113,12 +113,12 @@ def test_traffic_adds_volume_site_names_and_udp_destinations():
         now=NOW,
     )
 
-    chrome, spotify = snap["apps"]  # ordenado por volume
+    chrome, spotify = snap["apps"]  # sorted by volume
     assert (chrome["name"], chrome["sent"], chrome["received"]) == ("Google Chrome", 150, 10000)
     quic, tcp = chrome["destinations"]
     assert quic["site"] == "www.youtube.com"
-    assert quic["company"] == "YouTube (Google)"  # o nome do site vem antes do DNS reverso
-    assert quic["service"] == "Conexão segura (QUIC)"
+    assert quic["company"] == "YouTube (Google)"  # the site name comes before reverse DNS
+    assert quic["service"] == "Secure connection (QUIC)"
     assert (quic["connections"], quic["received"]) == (0, 9000)
     assert tcp["received"] == 1000
     assert spotify["received"] == 10
@@ -156,7 +156,7 @@ def test_loopback_hidden_by_default_and_shown_on_request():
     assert build_snapshot(conns, resolve, now=NOW)["apps"] == []
 
     shown = build_snapshot(conns, resolve, include_this_pc=True, now=NOW)
-    assert shown["apps"][0]["destinations"][0]["company"] == "Este computador"
+    assert shown["apps"][0]["destinations"][0]["company"] == "This computer"
 
 
 def test_local_network_is_labelled_and_not_resolved():
@@ -170,7 +170,7 @@ def test_local_network_is_labelled_and_not_resolved():
 
     dest = snap["apps"][0]["destinations"][0]
     assert dest["network"] == "local"
-    assert dest["company"].startswith("Sua rede local")
+    assert dest["company"].startswith("Your local network")
     assert snap["apps"][0]["unknown_destinations"] == 0
     assert calls == []
 
@@ -188,7 +188,7 @@ def test_empty_input_gives_empty_snapshot():
     }
 
 
-# --- read_connections com um psutil falso ---
+# --- read_connections with a fake psutil ---
 
 Addr = namedtuple("Addr", "ip port")
 Conn = namedtuple("Conn", "pid laddr raddr status type", defaults=(socket.SOCK_STREAM,))
@@ -252,7 +252,7 @@ def test_read_connections_skips_listening_sockets_and_names_processes():
     assert result[0] == RawConnection(
         10, "chrome.exe", "142.250.79.46", 443, "ESTABLISHED", r"C:\Program Files\Google\Chrome\chrome.exe"
     )
-    assert result[1].exe is None  # sem permissao para ver o caminho
+    assert result[1].exe is None  # no permission to see the path
     assert result[2].pid == 0
     assert all(c.status != "TIME_WAIT" for c in result)
 

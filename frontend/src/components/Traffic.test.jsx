@@ -22,10 +22,10 @@ describe('Arrow', () => {
 describe('TrafficPair', () => {
   it('shows download then upload with highlighted values', () => {
     const { container } = render(<TrafficPair down={161 * 1024 * 1024} up={44.7 * 1024 * 1024} sep=" · " />)
-    expect(container).toHaveTextContent('↓ 161 MB · ↑ 44,7 MB')
+    expect(container).toHaveTextContent('↓ 161 MB · ↑ 44.7 MB')
     expect([...container.querySelectorAll('.traffic-value')].map((e) => e.textContent)).toEqual([
       '161 MB',
-      '44,7 MB',
+      '44.7 MB',
     ])
   })
 
@@ -40,7 +40,7 @@ describe('TrafficSummary', () => {
     const { container } = render(
       <TrafficSummary stats={{ sent: 1536, received: 5242880, sent_rate: 0, received_rate: 1024 }} />,
     )
-    expect(container).toHaveTextContent('agora ↓ 1 KB/s ↑ 0 B/s · total ↓ 5 MB ↑ 1,5 KB')
+    expect(container).toHaveTextContent('now ↓ 1 KB/s ↑ 0 B/s · total ↓ 5 MB ↑ 1.5 KB')
     expect(container.querySelectorAll('.arrow-down')).toHaveLength(2)
   })
 

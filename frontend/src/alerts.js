@@ -1,8 +1,8 @@
-export const LEVELS = { info: 0, atencao: 1, perigo: 2 }
+export const LEVELS = { info: 0, warning: 1, danger: 2 }
 
-export const LEVEL_LABELS = { info: 'Informação', atencao: 'Atenção', perigo: 'Perigo' }
+export const LEVEL_LABELS = { info: 'Info', warning: 'Warning', danger: 'Danger' }
 
-/** Um alerta dispensado volta a aparecer se ficar mais grave. */
+/** A dismissed alert shows up again if it gets more serious. */
 export function isDismissed(alert, dismissed) {
   const seen = dismissed[alert.id]
   return seen !== undefined && LEVELS[alert.level] <= LEVELS[seen]

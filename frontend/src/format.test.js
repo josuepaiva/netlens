@@ -5,10 +5,10 @@ describe('formatBytes', () => {
   it.each([
     [0, '0 B'],
     [512, '512 B'],
-    [1536, '1,5 KB'],
+    [1536, '1.5 KB'],
     [5 * 1024 * 1024, '5 MB'],
     [150 * 1024 * 1024, '150 MB'],
-    [3.25 * 1024 ** 4, '3,3 TB'],
+    [3.25 * 1024 ** 4, '3.3 TB'],
   ])('%s -> %s', (bytes, expected) => {
     expect(formatBytes(bytes)).toBe(expected)
   })

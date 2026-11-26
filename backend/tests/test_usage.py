@@ -1,5 +1,5 @@
-from wiresharkeasy.sniffer import Flow
-from wiresharkeasy.usage import UsageTracker
+from netlens.sniffer import Flow
+from netlens.usage import UsageTracker
 
 
 class Clock:
@@ -20,7 +20,7 @@ def test_accumulates_per_app_and_destination_and_computes_rates():
     usage.update({Flow("tcp", 50000, "1.1.1.1", 443): (100, 1000)}, OWNERS)
     first = usage.app_usage("Google Chrome")
     assert (first["sent"], first["received"]) == (100, 1000)
-    assert first["received_rate"] == 0  # sem intervalo anterior nao ha velocidade
+    assert first["received_rate"] == 0  # no previous interval means no speed
 
     clock.now += 2
     usage.update(
@@ -67,20 +67,20 @@ def test_update_returns_what_each_app_exchanged():
         },
         OWNERS,
     )
-    assert per_app == {("Google Chrome", "Navegador"): (15, 150), ("Spotify", "Música"): (1, 1)}
+    assert per_app == {("Google Chrome", "Browser"): (15, 150), ("Spotify", "Music"): (1, 1)}
     assert usage.update({}, OWNERS) == {}
 
 
 def test_traffic_from_closed_ports_goes_to_ended_programs():
     usage = UsageTracker(Clock())
     usage.update({Flow("tcp", 40000, "6.6.6.6", 443): (50, 0)}, OWNERS)
-    assert usage.app_usage("Programas já encerrados")["sent"] == 50
+    assert usage.app_usage("Programs that have exited")["sent"] == 50
 
 
 def test_protected_process_keeps_its_own_name():
     usage = UsageTracker(Clock())
     usage.update({Flow("tcp", 445, "6.6.6.6", 1000): (5, 5)}, {("tcp", 445): None})
-    assert usage.app_usage("Processo do sistema (protegido)")["sent"] == 5
+    assert usage.app_usage("System process (protected)")["sent"] == 5
 
 
 def test_unknown_app_and_destination():

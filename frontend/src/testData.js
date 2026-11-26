@@ -21,7 +21,7 @@ export const snapshot = {
   apps: [
     {
       name: 'Google Chrome',
-      category: 'Navegador',
+      category: 'Browser',
       process: 'chrome.exe',
       pids: [10],
       connections: 3,
@@ -41,7 +41,7 @@ export const snapshot = {
           company: 'Google',
           country: 'US',
           network_owner: 'GOOGLE',
-          service: 'Conexão segura (HTTPS)',
+          service: 'Secure connection (HTTPS)',
           tracker: null,
           network: 'internet',
           connections: 2,
@@ -58,7 +58,7 @@ export const snapshot = {
           company: null,
           country: null,
           network_owner: null,
-          service: 'Porta 8443',
+          service: 'Port 8443',
           tracker: null,
           network: 'internet',
           connections: 1,
@@ -71,7 +71,7 @@ export const snapshot = {
     },
     {
       name: 'Spotify',
-      category: 'Música',
+      category: 'Music',
       process: 'spotify.exe',
       pids: [20],
       connections: 1,
@@ -91,7 +91,7 @@ export const snapshot = {
           company: 'Spotify',
           country: 'SE',
           network_owner: 'SPOTIFY',
-          service: 'Conexão segura (HTTPS)',
+          service: 'Secure connection (HTTPS)',
           tracker: null,
           network: 'internet',
           connections: 1,
@@ -107,20 +107,20 @@ export const snapshot = {
 
 export const sampleAlerts = [
   {
-    id: 'envio-desconhecido:xyz',
-    level: 'perigo',
+    id: 'unknown-upload:xyz',
+    level: 'danger',
     app: 'xyz',
-    title: 'Programa desconhecido enviando dados: xyz',
-    message: 'xyz já enviou 150 MB para a internet.',
-    advice: 'Se você não sabe o que é esse programa, pesquise o nome dele ou feche-o.',
+    title: 'Unknown program sending data: xyz',
+    message: 'xyz has already sent 150 MB to the internet.',
+    advice: "If you don't know what this program is, search for its name or close it.",
   },
   {
-    id: 'rastreadores:Google Chrome',
+    id: 'trackers:Google Chrome',
     level: 'info',
     app: 'Google Chrome',
-    title: 'Google Chrome conversou com 1 rastreador',
-    message: 'Rastreadores de anúncios e de uso: Google Analytics.',
-    advice: 'Um bloqueador de anúncios reduz isso.',
+    title: 'Google Chrome talked to 1 tracker',
+    message: 'Ad and usage trackers: Google Analytics.',
+    advice: 'An ad blocker reduces this.',
   },
 ]
 
@@ -134,27 +134,27 @@ export const historySample = {
     { key: '2026-10-12', sent: 1048576, received: 2097152 },
   ],
   apps: [
-    { name: 'OneDrive', category: 'Armazenamento na nuvem', sent: 1048576, received: 1048576, share: 0.5 },
-    { name: 'Spotify', category: 'Música', sent: 0, received: 2097152, share: 0.5 },
+    { name: 'OneDrive', category: 'Cloud storage', sent: 1048576, received: 1048576, share: 0.5 },
+    { name: 'Spotify', category: 'Music', sent: 0, received: 2097152, share: 0.5 },
   ],
   alerts: [
     {
-      id: 'envio-desconhecido:xyz',
-      level: 'atencao',
+      id: 'unknown-upload:xyz',
+      level: 'warning',
       app: 'xyz',
-      title: 'xyz enviando dados',
-      message: 'xyz já enviou 15 MB.',
+      title: 'xyz sending data',
+      message: 'xyz has already sent 15 MB.',
       first_seen: '2026-10-12 14:30:00',
       last_seen: '2026-10-12 15:00:00',
     },
   ],
 }
 
-/** fetch falso que responde conforme a URL (snapshot ou historico). */
+/** Fake fetch that answers based on the URL (snapshot or history). */
 export function routedFetch(routes) {
   return (url) => {
     const match = Object.keys(routes).find((prefix) => url.startsWith(prefix))
-    return match ? jsonResponse(routes[match]) : jsonResponse({ detail: 'não encontrado' }, 404)
+    return match ? jsonResponse(routes[match]) : jsonResponse({ detail: 'not found' }, 404)
   }
 }
 

@@ -1,69 +1,69 @@
 import { expect, test } from '@playwright/test'
 import { calm, nav, notifications, suspicious, useScenario, withTracker } from './scenarios.js'
 
-const DANGER_TITLE = 'atualizador está rodando da pasta de arquivos temporários'
+const DANGER_TITLE = 'updater is running from the temporary files folder'
 
-test.describe('Alertas', () => {
-  test('programa suspeito: perigo no painel, no menu, na página de alertas e no Windows', async ({ page, request }) => {
+test.describe('Alerts', () => {
+  test('suspicious program: danger on the dashboard, in the menu, on the alerts page and in Windows', async ({ page, request }) => {
     await useScenario(request, suspicious)
     await page.goto('/')
 
-    const alertsTile = page.locator('.tile', { has: page.getByText('Alertas', { exact: true }) })
-    await expect(alertsTile).toContainText('2 de perigo')
-    await expect(page.getByLabel(/alertas novos/)).toBeVisible()
-    await expect(page.getByRole('region', { name: 'Alertas recentes' })).toContainText(DANGER_TITLE)
+    const alertsTile = page.locator('.tile', { has: page.getByText('Alerts', { exact: true }) })
+    await expect(alertsTile).toContainText('2 danger')
+    await expect(page.getByLabel(/new alert/)).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Recent alerts' })).toContainText(DANGER_TITLE)
 
-    await nav(page, 'Alertas').click()
-    const danger = page.locator('.alert-perigo', { hasText: DANGER_TITLE })
-    await expect(danger).toContainText('Perigo')
-    await expect(danger).toContainText('já enviou 150 MB')
-    await expect(danger).toContainText('C:\\Users\\ana\\AppData\\Local\\Temp\\atualizador.exe')
-    await expect(page.locator('.alert-perigo', { hasText: 'Programa desconhecido enviando dados' })).toBeVisible()
+    await nav(page, 'Alerts').click()
+    const danger = page.locator('.alert-danger', { hasText: DANGER_TITLE })
+    await expect(danger).toContainText('Danger')
+    await expect(danger).toContainText('already sent 150 MB')
+    await expect(danger).toContainText('C:\\Users\\ana\\AppData\\Local\\Temp\\updater.exe')
+    await expect(page.locator('.alert-danger', { hasText: 'Unknown program sending data' })).toBeVisible()
 
-    // Cada alerta vira uma notificacao do Windows uma vez so, mesmo com varias leituras
+    // Each alert becomes a Windows notification only once, even across several readings
     await page.waitForTimeout(7_000)
     const sent = await notifications(request)
     expect(sent.map((n) => n.title).sort()).toEqual(
-      [DANGER_TITLE, 'Programa desconhecido enviando dados: atualizador', 'atualizador enviou dados para servidores não identificados'].sort(),
+      [DANGER_TITLE, 'Unknown program sending data: updater', 'updater sent data to unidentified servers'].sort(),
     )
   })
 
-  test('"Entendi" esconde o alerta, sobrevive ao recarregar e pode ser revisto', async ({ page, request }) => {
+  test('"Got it" hides the alert, survives a reload and can be reviewed', async ({ page, request }) => {
     await useScenario(request, suspicious)
     await page.goto('/')
-    await nav(page, 'Alertas').click()
+    await nav(page, 'Alerts').click()
 
-    const danger = page.locator('.alert-perigo', { hasText: DANGER_TITLE })
-    await danger.getByRole('button', { name: 'Entendi' }).click()
+    const danger = page.locator('.alert-danger', { hasText: DANGER_TITLE })
+    await danger.getByRole('button', { name: 'Got it' }).click()
     await expect(danger).toBeHidden()
 
     await page.reload()
-    await nav(page, 'Alertas').click()
-    await expect(page.locator('.alert-atencao').first()).toBeVisible()
-    await expect(page.locator('.alert-perigo', { hasText: DANGER_TITLE })).toBeHidden()
+    await nav(page, 'Alerts').click()
+    await expect(page.locator('.alert-warning').first()).toBeVisible()
+    await expect(page.locator('.alert-danger', { hasText: DANGER_TITLE })).toBeHidden()
 
-    await page.getByRole('button', { name: /Mostrar 1 alerta já visto/ }).click()
-    await expect(page.locator('.alert-perigo', { hasText: DANGER_TITLE })).toBeVisible()
+    await page.getByRole('button', { name: /Show 1 alert already seen/ }).click()
+    await expect(page.locator('.alert-danger', { hasText: DANGER_TITLE })).toBeVisible()
   })
 
-  test('PC tranquilo não gera alerta nem notificação', async ({ page, request }) => {
+  test('a quiet PC produces no alerts or notifications', async ({ page, request }) => {
     await useScenario(request, calm)
     await page.goto('/')
-    await nav(page, 'Alertas').click()
-    await expect(page.getByText('Nenhum comportamento estranho encontrado até agora.')).toBeVisible()
-    await expect(page.getByLabel(/alertas novos/)).toHaveCount(0)
+    await nav(page, 'Alerts').click()
+    await expect(page.getByText('No unusual behavior found so far.')).toBeVisible()
+    await expect(page.getByLabel(/new alert/)).toHaveCount(0)
     expect(await notifications(request)).toEqual([])
   })
 
-  test('rastreador vira alerta informativo e é marcado no destino', async ({ page, request }) => {
+  test('a tracker becomes an info alert and is flagged on the destination', async ({ page, request }) => {
     await useScenario(request, withTracker)
     await page.goto('/')
-    await nav(page, 'Alertas').click()
-    await expect(page.locator('.alert-info')).toContainText('Google Chrome conversou com 1 rastreador')
-    await expect(page.getByLabel(/alertas novos/)).toHaveCount(0) // informativo nao conta no menu
-    expect(await notifications(request)).toEqual([]) // nem notifica
+    await nav(page, 'Alerts').click()
+    await expect(page.locator('.alert-info')).toContainText('Google Chrome talked to 1 tracker')
+    await expect(page.getByLabel(/new alert/)).toHaveCount(0) // info alerts do not count in the menu
+    expect(await notifications(request)).toEqual([]) // nor notify
 
-    await nav(page, 'Programas').click()
+    await nav(page, 'Programs').click()
     await page.locator('.app-card', { hasText: 'Google Chrome' }).getByRole('button').first().click()
     await expect(page.locator('.badge-tracker')).toHaveAttribute('title', 'Google Analytics')
   })

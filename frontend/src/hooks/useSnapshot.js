@@ -2,10 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 export const REFRESH_MS = 3000
 
-// O fetch do navegador precisa ser chamado sem `this` estranho ("Illegal invocation").
+// The browser fetch must be called without a foreign `this` ("Illegal invocation").
 const browserFetch = (...args) => fetch(...args)
 
-/** Busca /api/snapshot periodicamente. Mantem o ultimo dado bom se uma busca falhar. */
+/** Fetches /api/snapshot periodically. Keeps the last good data if a fetch fails. */
 export function useSnapshot({
   includeThisPc = false,
   intervalMs = REFRESH_MS,
@@ -23,14 +23,14 @@ export function useSnapshot({
       const response = await doFetch(`/api/snapshot?include_this_pc=${includeThisPc}`)
       const body = await response.json().catch(() => null)
       if (!response.ok) {
-        throw new Error(body?.detail || `O coletor respondeu com erro ${response.status}.`)
+        throw new Error(body?.detail || `The collector responded with error ${response.status}.`)
       }
       setData(body)
       setError(null)
     } catch (err) {
       setError(
         err instanceof TypeError
-          ? 'Não foi possível falar com o coletor. Ele está rodando?'
+          ? "Couldn't reach the collector. Is it running?"
           : err.message,
       )
     }

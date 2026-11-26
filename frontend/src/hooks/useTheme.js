@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 
-const KEY = 'wiresharkeasy:theme'
+const KEY = 'netlens:theme'
 
 function load(storage) {
   try {
@@ -10,7 +10,7 @@ function load(storage) {
   }
 }
 
-/** Tema escuro por padrao; a escolha do usuario fica salva neste navegador. */
+/** Dark theme by default; the user's choice is saved in this browser. */
 export function useTheme(storage = globalThis.localStorage, root = globalThis.document?.documentElement) {
   const [theme, setTheme] = useState(() => load(storage))
 
@@ -24,7 +24,7 @@ export function useTheme(storage = globalThis.localStorage, root = globalThis.do
       try {
         storage?.setItem(KEY, next)
       } catch {
-        // Sem armazenamento: vale ate fechar a pagina
+        // No storage: lasts until the page is closed
       }
       return next
     })

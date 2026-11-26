@@ -1,6 +1,6 @@
-"""Base local IP -> dono da rede (empresa) e pais, a partir do ip2asn do iptoasn.com.
+"""Local IP -> network owner (company) and country database, built from iptoasn.com's ip2asn.
 
-Fica toda no PC: nenhum IP do usuario e enviado para servico externo.
+It lives entirely on the PC: none of the user's IPs are sent to an external service.
 """
 
 import gzip
@@ -27,7 +27,7 @@ class IpOwner:
 
 
 class _Table:
-    """Faixas ordenadas de uma familia (IPv4 ou IPv6) com busca binaria."""
+    """Sorted ranges of one family (IPv4 or IPv6) with binary search."""
 
     def __init__(self):
         self.starts = []
@@ -56,7 +56,7 @@ class IpOwnerDb:
     def __init__(self, lines):
         self._v4 = _Table()
         self._v6 = _Table()
-        owners = {}  # muitas faixas tem o mesmo dono: reaproveita o objeto
+        owners = {}  # many ranges share the same owner: reuse the object
         for line in lines:
             parts = line.rstrip("\r\n").split("\t")
             if len(parts) < 5:
@@ -98,13 +98,13 @@ class IpOwnerDb:
 
 
 def _ip_to_int(text, v6):
-    # inet_pton e bem mais rapido que ipaddress para as ~700 mil linhas da base
+    # inet_pton is much faster than ipaddress for the ~700k lines of the database
     packed = socket.inet_pton(socket.AF_INET6 if v6 else socket.AF_INET, text)
     return int.from_bytes(packed, "big")
 
 
 class BackgroundIpDb:
-    """Carrega a base sem travar a API. Enquanto carrega (ou se faltar) devolve None."""
+    """Loads the database without blocking the API. While loading (or if missing) it returns None."""
 
     def __init__(self, path=DEFAULT_PATH, loader=IpOwnerDb.load):
         self.path = Path(path)
@@ -149,7 +149,7 @@ def pretty_org(org):
 
 
 def download(url=DOWNLOAD_URL, path=DEFAULT_PATH):
-    """Baixa a base para um arquivo temporario e so troca a antiga se ela for valida."""
+    """Downloads the database to a temporary file and only replaces the old one if it is valid."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".download")
@@ -158,7 +158,7 @@ def download(url=DOWNLOAD_URL, path=DEFAULT_PATH):
             shutil.copyfileobj(response, out)
         db = IpOwnerDb.load(tmp)
         if len(db) == 0:
-            raise ValueError("a base baixada está vazia ou em formato inesperado")
+            raise ValueError("the downloaded database is empty or in an unexpected format")
         tmp.replace(path)
         return len(db)
     finally:
@@ -166,5 +166,5 @@ def download(url=DOWNLOAD_URL, path=DEFAULT_PATH):
 
 
 if __name__ == "__main__":
-    print(f"Baixando {DOWNLOAD_URL} ...")
-    print(f"{download()} faixas de IP salvas em {DEFAULT_PATH}")
+    print(f"Downloading {DOWNLOAD_URL} ...")
+    print(f"{download()} IP ranges saved to {DEFAULT_PATH}")

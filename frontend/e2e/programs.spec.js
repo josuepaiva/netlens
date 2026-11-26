@@ -1,33 +1,33 @@
 import { expect, test } from '@playwright/test'
 import { calm, nav, useScenario } from './scenarios.js'
 
-test.describe('Programas', () => {
+test.describe('Programs', () => {
   test.beforeEach(async ({ page, request }) => {
     await useScenario(request, {
       ...calm,
       connections: [...calm.connections, { pid: 30, process: 'node.exe', ip: '127.0.0.1', port: 5173 }],
     })
     await page.goto('/')
-    await nav(page, 'Programas').click()
+    await nav(page, 'Programs').click()
   })
 
-  test('lista os programas e abre os destinos de cada um', async ({ page }) => {
+  test('lists the programs and opens the destinations of each one', async ({ page }) => {
     await expect(page.locator('.app-card')).toHaveCount(2)
     const chrome = page.locator('.app-card', { hasText: 'Google Chrome' })
-    await expect(chrome).toContainText('Navegador')
+    await expect(chrome).toContainText('Browser')
     await expect(chrome).toContainText('total ↓ 6 MB ↑ 1 MB')
 
     await chrome.getByRole('button').first().click()
     const rows = chrome.getByRole('row')
-    await expect(rows).toHaveCount(3) // cabecalho + 2 destinos
+    await expect(rows).toHaveCount(3) // header + 2 destinations
     await expect(chrome).toContainText('mail.google.com')
-    await expect(chrome).toContainText('Estados Unidos')
-    await expect(chrome).toContainText('Conexão segura (HTTPS)')
+    await expect(chrome).toContainText('United States')
+    await expect(chrome).toContainText('Secure connection (HTTPS)')
   })
 
-  test('busca por empresa, site e país', async ({ page }) => {
-    const search = page.getByLabel('Buscar')
-    await search.fill('suécia')
+  test('search by company, site and country', async ({ page }) => {
+    const search = page.getByLabel('Search')
+    await search.fill('sweden')
     await expect(page.locator('.app-card')).toHaveCount(1)
     await expect(page.locator('.app-card')).toContainText('Spotify')
 
@@ -35,19 +35,19 @@ test.describe('Programas', () => {
     await expect(page.locator('.app-card')).toContainText('Google Chrome')
 
     await search.fill('netflix')
-    await expect(page.getByText('Nenhum programa encontrado para essa busca.')).toBeVisible()
+    await expect(page.getByText('No programs match this search.')).toBeVisible()
   })
 
-  test('conexões internas do PC só aparecem quando pedidas', async ({ page }) => {
+  test('connections inside the PC only show up when requested', async ({ page }) => {
     await expect(page.locator('.app-card', { hasText: 'Node.js' })).toHaveCount(0)
-    await page.getByLabel('Mostrar conexões internas do PC').check()
+    await page.getByLabel('Show connections inside this PC').check()
     await expect(page.locator('.app-card', { hasText: 'Node.js' })).toBeVisible({ timeout: 10_000 })
   })
 })
 
-test('sem nenhum programa na rede', async ({ page, request }) => {
+test('no program on the network', async ({ page, request }) => {
   await useScenario(request, {})
   await page.goto('/')
-  await nav(page, 'Programas').click()
-  await expect(page.getByText('Nenhum programa está usando a rede agora.')).toBeVisible()
+  await nav(page, 'Programs').click()
+  await expect(page.getByText('No program is using the network right now.')).toBeVisible()
 })

@@ -19,10 +19,10 @@ describe('useTheme', () => {
   it('works without storage', () => {
     const broken = {
       getItem: () => {
-        throw new Error('bloqueado')
+        throw new Error('blocked')
       },
       setItem: () => {
-        throw new Error('bloqueado')
+        throw new Error('blocked')
       },
     }
     const { result } = renderHook(() => useTheme(broken, document.createElement('html')))

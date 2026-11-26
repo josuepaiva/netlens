@@ -3,10 +3,10 @@ import xml.etree.ElementTree as ET
 
 import pytest
 
-from wiresharkeasy.notifier import AlertNotifier, show_windows_toast, toast_xml
+from netlens.notifier import AlertNotifier, show_windows_toast, toast_xml
 
 
-def alert(alert_id="envio-desconhecido:xyz", level="atencao", title="xyz enviando", message="já enviou 15 MB"):
+def alert(alert_id="unknown-upload:xyz", level="warning", title="xyz sending", message="already sent 15 MB"):
     return {"id": alert_id, "level": level, "app": "xyz", "title": title, "message": message, "advice": ""}
 
 
@@ -29,14 +29,14 @@ def notifier_with(clock=None, show=None, **kwargs):
     return notifier, shown
 
 
-# --- XML e PowerShell ---
+# --- XML and PowerShell ---
 
 
 def test_toast_xml_is_valid_and_opens_the_app():
     root = ET.fromstring(toast_xml("Perigo: xyz", "Enviou 15 MB"))
     assert root.get("launch") == "http://127.0.0.1:8765/"
     assert root.get("activationType") == "protocol"
-    assert [t.text for t in root.iter("text")] == ["Perigo: xyz", "Enviou 15 MB", "WiresharkEasy"]
+    assert [t.text for t in root.iter("text")] == ["Perigo: xyz", "Enviou 15 MB", "NetLens"]
 
 
 def test_malicious_program_names_stay_plain_text():
@@ -72,7 +72,7 @@ def test_show_raises_when_powershell_fails():
         show_windows_toast("t", "m", run=failing_run)
 
 
-# --- quais alertas notificam ---
+# --- which alerts notify ---
 
 
 def test_notifies_warnings_once_and_again_when_worse():
@@ -80,9 +80,9 @@ def test_notifies_warnings_once_and_again_when_worse():
 
     notifier.notify([alert(), alert("rastreadores:Chrome", level="info")])
     notifier.notify([alert()])
-    notifier.notify([alert(level="perigo", title="xyz enviando muito")])
+    notifier.notify([alert(level="danger", title="xyz sending a lot")])
 
-    assert shown == [("xyz enviando", "já enviou 15 MB"), ("xyz enviando muito", "já enviou 15 MB")]
+    assert shown == [("xyz sending", "already sent 15 MB"), ("xyz sending a lot", "already sent 15 MB")]
 
 
 def test_info_alerts_never_notify():
@@ -97,7 +97,7 @@ def test_rate_limit_holds_extra_alerts_for_later():
     alerts = [alert(f"a{i}") for i in range(3)]
 
     assert len(notifier.notify(alerts)) == 2
-    assert notifier.notify(alerts) == []  # ainda no mesmo minuto
+    assert notifier.notify(alerts) == []  # still within the same minute
 
     clock.now += 61
     assert [a["id"] for a in notifier.notify(alerts)] == ["a2"]
@@ -110,12 +110,12 @@ def test_failure_marks_notifications_unavailable_and_recovers():
     def flaky(title, message):
         attempts.append(title)
         if len(attempts) == 1:
-            raise OSError("sem PowerShell")
+            raise OSError("no PowerShell")
 
     notifier, _ = notifier_with(show=flaky)
     notifier.notify([alert("a")])
     assert notifier.status == "unavailable"
-    assert "sem PowerShell" in notifier.detail
+    assert "no PowerShell" in notifier.detail
 
     notifier.notify([alert("b")])
     assert (notifier.status, notifier.detail) == ("ready", None)
@@ -132,6 +132,6 @@ def test_background_delivery_does_not_block():
         shown.append(title)
 
     notifier = AlertNotifier(show=slow, clock=Clock())
-    assert len(notifier.notify([alert()])) == 1  # voltou sem esperar o PowerShell
+    assert len(notifier.notify([alert()])) == 1  # returned without waiting for PowerShell
     assert shown == []
     release.set()

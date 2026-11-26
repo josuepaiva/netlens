@@ -8,7 +8,7 @@ import { formatBytes, formatRate } from '../format.js'
 const TOP_APPS = 6
 const TOP_DESTINATIONS = 10
 
-/** Destinos de todos os programas, dos que mais trafegaram para os que menos. */
+/** Destinations of every program, from the most traffic to the least. */
 export function topDestinations(apps, limit = TOP_DESTINATIONS) {
   return apps
     .flatMap((app) => app.destinations.map((dest) => ({ ...dest, app: app.name })))
@@ -32,17 +32,17 @@ function Tile({ label, value, sub, keyClass, icon, onClick }) {
 }
 
 function alertTile(alerts) {
-  const danger = alerts.filter((a) => a.level === 'perigo').length
-  const warning = alerts.filter((a) => a.level === 'atencao').length
+  const danger = alerts.filter((a) => a.level === 'danger').length
+  const warning = alerts.filter((a) => a.level === 'warning').length
   if (danger) {
-    return { icon: <span className="status-icon is-critical">!</span>, sub: `${danger} de perigo` }
+    return { icon: <span className="status-icon is-critical">!</span>, sub: `${danger} danger` }
   }
   if (warning) {
-    return { icon: <span className="status-icon is-warning">!</span>, sub: `${warning} de atenção` }
+    return { icon: <span className="status-icon is-warning">!</span>, sub: `${warning} warning` }
   }
   return {
     icon: <span className="status-icon is-good">✓</span>,
-    sub: alerts.length ? 'só informativos' : 'tudo tranquilo',
+    sub: alerts.length ? 'info only' : 'all clear',
   }
 }
 
@@ -58,21 +58,21 @@ export default function Overview({ data, onNavigate, onSelectApp }) {
   return (
     <div className="grid">
       <div className="tiles span-12">
-        <Tile label="Baixando agora" keyClass="key-down" value={formatRate(totals.received_rate)} />
-        <Tile label="Enviando agora" keyClass="key-up" value={formatRate(totals.sent_rate)} />
+        <Tile label="Downloading now" keyClass="key-down" value={formatRate(totals.received_rate)} />
+        <Tile label="Uploading now" keyClass="key-up" value={formatRate(totals.sent_rate)} />
         <Tile
-          label="Usado hoje"
+          label="Used today"
           value={formatBytes((today?.received ?? 0) + (today?.sent ?? 0))}
           sub={<TrafficPair down={today?.received ?? 0} up={today?.sent ?? 0} sep=" · " />}
         />
         <Tile
-          label="Programas conectados"
+          label="Connected programs"
           value={totals.apps}
-          sub={`${totals.connections} conexões abertas`}
+          sub={`${totals.connections} open connections`}
           onClick={() => onNavigate('programs')}
         />
         <Tile
-          label="Alertas"
+          label="Alerts"
           value={alerts.length}
           icon={alertInfo.icon}
           sub={alertInfo.sub}
@@ -80,26 +80,26 @@ export default function Overview({ data, onNavigate, onSelectApp }) {
         />
       </div>
 
-      <section className="card span-8" aria-label="Tráfego ao vivo">
+      <section className="card span-8" aria-label="Live traffic">
         <div className="card-head">
-          <h2>Tráfego ao vivo</h2>
+          <h2>Live traffic</h2>
           <LiveLegend />
         </div>
         <LiveChart
           timeline={data.timeline}
           emptyMessage={
-            captureReady ? undefined : 'A medição de dados não está disponível (veja o aviso acima).'
+            captureReady ? undefined : 'Data measurement is not available (see the notice above).'
           }
         />
       </section>
 
-      <section className="card span-4" aria-label="Programas que mais usaram">
+      <section className="card span-4" aria-label="Programs that used the most">
         <div className="card-head">
-          <h2>Quem mais usou</h2>
-          <span className="muted">desde que o coletor abriu</span>
+          <h2>Top users</h2>
+          <span className="muted">since the collector started</span>
         </div>
         {topApps.length === 0 ? (
-          <p className="muted">Nenhum programa usou a rede ainda.</p>
+          <p className="muted">No program has used the network yet.</p>
         ) : (
           <ol className="rank-list">
             {topApps.map((app) => (
@@ -126,25 +126,25 @@ export default function Overview({ data, onNavigate, onSelectApp }) {
         )}
       </section>
 
-      <section className="card span-8" aria-label="Principais destinos">
+      <section className="card span-8" aria-label="Top destinations">
         <div className="card-head">
-          <h2>Principais destinos</h2>
+          <h2>Top destinations</h2>
           <button type="button" className="link" onClick={() => onNavigate('programs')}>
-            Ver todos os programas
+            See all programs
           </button>
         </div>
         {destinations.length === 0 ? (
-          <p className="muted">Nenhuma conexão no momento.</p>
+          <p className="muted">No connections right now.</p>
         ) : (
           <div className="table-wrap">
             <table className="data-table destinations-table">
               <thead>
                 <tr>
-                  <th>Programa</th>
-                  <th>Com quem</th>
-                  <th>País de registro</th>
-                  <th className="num">Baixado</th>
-                  <th className="num">Enviado</th>
+                  <th>Program</th>
+                  <th>With whom</th>
+                  <th>Registered in</th>
+                  <th className="num">Downloaded</th>
+                  <th className="num">Uploaded</th>
                 </tr>
               </thead>
               <tbody>
@@ -153,7 +153,7 @@ export default function Overview({ data, onNavigate, onSelectApp }) {
                     <td className="cell-app">{dest.app}</td>
                     <td className="cell-who">
                       {describeDestination(dest)}
-                      {dest.tracker && <span className="badge badge-tracker">Rastreador</span>}
+                      {dest.tracker && <span className="badge badge-tracker">Tracker</span>}
                       {dest.site && dest.site !== describeDestination(dest) && (
                         <span className="site">{dest.site}</span>
                       )}
@@ -179,12 +179,12 @@ export default function Overview({ data, onNavigate, onSelectApp }) {
         )}
       </section>
 
-      <section className="card span-4" aria-label="Alertas recentes">
+      <section className="card span-4" aria-label="Recent alerts">
         <div className="card-head">
-          <h2>Alertas</h2>
+          <h2>Alerts</h2>
           {alerts.length > 0 && (
             <button type="button" className="link" onClick={() => onNavigate('alerts')}>
-              Ver todos
+              See all
             </button>
           )}
         </div>
@@ -193,7 +193,7 @@ export default function Overview({ data, onNavigate, onSelectApp }) {
             <span className="status-icon is-good" aria-hidden="true">
               ✓
             </span>
-            Nenhum comportamento estranho agora.
+            No unusual behavior right now.
           </p>
         ) : (
           <div className="alerts">

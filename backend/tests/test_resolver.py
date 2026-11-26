@@ -1,4 +1,4 @@
-from wiresharkeasy.resolver import HostResolver
+from netlens.resolver import HostResolver
 
 
 def test_first_call_returns_none_then_cached_name():

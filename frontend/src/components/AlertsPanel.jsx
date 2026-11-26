@@ -8,12 +8,12 @@ export default function AlertsPanel({ alerts, dismissed, onDismiss }) {
 
   if (alerts.length === 0) {
     return (
-      <p className="all-clear">Nenhum comportamento estranho encontrado até agora.</p>
+      <p className="all-clear">No unusual behavior found so far.</p>
     )
   }
 
   return (
-    <section className="alerts" aria-label="Alertas">
+    <section className="alerts" aria-label="Alerts">
       {visible.map((alert) => (
         <article key={alert.id} className={`alert alert-${alert.level}`}>
           <header>
@@ -24,7 +24,7 @@ export default function AlertsPanel({ alerts, dismissed, onDismiss }) {
           <p className="alert-advice">{alert.advice}</p>
           {!isDismissed(alert, dismissed) && (
             <button type="button" onClick={() => onDismiss(alert)}>
-              Entendi
+              Got it
             </button>
           )}
         </article>
@@ -32,8 +32,8 @@ export default function AlertsPanel({ alerts, dismissed, onDismiss }) {
       {hidden.length > 0 && (
         <button type="button" className="link" onClick={() => setShowDismissed((v) => !v)}>
           {showDismissed
-            ? 'Esconder alertas já vistos'
-            : `Mostrar ${hidden.length} ${hidden.length === 1 ? 'alerta já visto' : 'alertas já vistos'}`}
+            ? 'Hide alerts already seen'
+            : `Show ${hidden.length} ${hidden.length === 1 ? 'alert already seen' : 'alerts already seen'}`}
         </button>
       )}
     </section>
