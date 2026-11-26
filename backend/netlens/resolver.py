@@ -1,4 +1,4 @@
-"""Descobre o nome do servidor por tras de um IP (DNS reverso) sem travar a API."""
+"""Finds the server name behind an IP (reverse DNS) without blocking the API."""
 
 import socket
 import threading
@@ -15,7 +15,7 @@ class HostResolver:
         self._pool = ThreadPoolExecutor(max_workers=max_workers)
 
     def get(self, ip):
-        """Nome ja conhecido do IP, ou None. Na primeira vez agenda a busca em segundo plano."""
+        """Already-known name for the IP, or None. The first time, schedules the lookup in the background."""
         with self._lock:
             cached = self._cache.get(ip, _PENDING)
             if ip not in self._cache:

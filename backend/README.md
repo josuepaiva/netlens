@@ -1,32 +1,32 @@
-# Como funciona o coletor
+# How the collector works
 
-O coletor é o programa em Python que fica rodando escondido no Windows. Ele
-observa a rede do PC, transforma o que vê em informações que um leigo entende
-("o Chrome baixou 300 MB da Google"), avisa quando algo parece estranho e guarda
-o histórico. A interface (a página em `http://127.0.0.1:8765`) só **mostra** o
-que o coletor já preparou.
+The collector is the Python program that runs hidden on Windows. It watches the
+PC's network, turns what it sees into information a non-technical person can
+understand ("Chrome downloaded 300 MB from Google"), warns when something looks
+odd and keeps a history. The UI (the page at `http://127.0.0.1:8765`) only
+**shows** what the collector has already prepared.
 
-Este documento explica o funcionamento em alto nível. Para instalar e rodar,
-veja o [README principal](../README.md).
+This document explains how it works at a high level. To install and run it, see
+the [main README](../README.md).
 
-## Visão geral
+## Overview
 
 ```mermaid
 flowchart LR
     subgraph Windows
-        T[Tabela de conexões<br/>do Windows]
-        N[Placas de rede<br/>via Npcap]
+        T[Windows<br/>connection table]
+        N[Network adapters<br/>via Npcap]
     end
 
-    subgraph Coletor
-        C[collector<br/>quem conversa com quem]
-        S[sniffer<br/>bytes e nomes de sites]
-        U[usage<br/>soma por programa]
-        I[ipdb + resolver<br/>de quem é cada IP]
-        A[alerts<br/>regras de comportamento]
+    subgraph Collector
+        C[collector<br/>who talks to whom]
+        S[sniffer<br/>bytes and site names]
+        U[usage<br/>totals per program]
+        I[ipdb + resolver<br/>who owns each IP]
+        A[alerts<br/>behavior rules]
         H[(history<br/>SQLite)]
-        W[notifier<br/>avisos do Windows]
-        API[API local<br/>127.0.0.1:8765]
+        W[notifier<br/>Windows notifications]
+        API[Local API<br/>127.0.0.1:8765]
     end
 
     T --> C
@@ -40,191 +40,200 @@ flowchart LR
     U --> API
     A --> API
     H --> API
-    API --> UI[Interface no navegador]
+    API --> UI[UI in the browser]
 ```
 
-O coletor junta **duas fontes** que se completam:
+The collector combines **two sources** that complement each other:
 
-| Fonte | O que responde | Precisa de |
+| Source | What it answers | Needs |
 |---|---|---|
-| **Tabela de conexões do Windows** (via `psutil`) | *Qual programa* está conectado *a qual endereço* | nada |
-| **Captura de pacotes** (via Npcap, o driver do Wireshark) | *Quantos bytes* passaram e *qual o nome do site* | Npcap instalado |
+| **Windows connection table** (via `psutil`) | *Which program* is connected *to which address* | nothing |
+| **Packet capture** (via Npcap, the Wireshark driver) | *How many bytes* went through and *what the site name is* | Npcap installed |
 
-Sem o Npcap o app continua funcionando: mostra os programas e com quem eles
-conversam, só não mede o volume de dados.
+Without Npcap the app keeps working: it shows the programs and who they talk
+to, it just doesn't measure data volume.
 
-## O ciclo de 2 segundos
+## The 2-second cycle
 
-Tudo acontece num laço que roda a cada **2 segundos**, em segundo plano,
-mesmo com nenhuma página aberta (`api.py`, função `tick`):
+Everything happens in a loop that runs every **2 seconds**, in the background,
+even with no page open (`api.py`, the `tick` function):
 
-1. **Lê as conexões abertas** e a qual programa cada uma pertence.
-2. **Recolhe os bytes capturados** desde a última volta e atribui cada um ao
-   programa dono da conexão.
-3. **Monta o resumo**: agrupa por programa, identifica a empresa e o país de cada
-   destino, soma o tráfego e calcula a velocidade.
-4. **Aplica as regras de alerta** sobre esse resumo.
-5. **Grava** no histórico o que cada programa trocou e os alertas vistos.
-6. **Notifica** no Windows os alertas novos ou que pioraram.
+1. **Reads the open connections** and which program each one belongs to.
+2. **Collects the bytes captured** since the last round and assigns each one to
+   the program that owns the connection.
+3. **Builds the summary**: groups by program, identifies the company and country
+   of each destination, sums the traffic and computes speed.
+4. **Applies the alert rules** to that summary.
+5. **Records** in the history what each program exchanged and the alerts seen.
+6. **Notifies** Windows of new or worsened alerts.
 
-Quando a página pede `/api/snapshot`, o coletor faz essa mesma volta na hora e
-devolve o resultado, além da velocidade dos últimos ~5 minutos para o gráfico ao vivo.
+When the page requests `/api/snapshot`, the collector runs that same round on
+the spot and returns the result, plus the speed over the last ~5 minutes for the
+live chart.
 
-## As peças
+## The pieces
 
-### 1. Quem conversa com quem: `collector.py`
+### 1. Who talks to whom: `collector.py`
 
-Pergunta ao Windows a lista de conexões abertas (o mesmo que o `netstat -b`
-mostra) e descobre o nome e o caminho do executável de cada uma. Conexões já
-encerradas (`TIME_WAIT`) são ignoradas: o Windows só as mantém por alguns
-segundos e elas não têm mais dono.
+Asks Windows for the list of open connections (the same thing `netstat -b`
+shows) and finds the name and path of each one's executable. Connections that
+have already closed (`TIME_WAIT`) are ignored: Windows only keeps them for a few
+seconds and they no longer have an owner.
 
-Também monta um mapa **porta local → programa**, incluindo portas UDP. É esse
-mapa que permite saber de quem são os bytes que a captura vê.
+It also builds a **local port → program** map, including UDP ports. That map
+is what makes it possible to know whose bytes the capture sees.
 
-### 2. Bytes e nomes de sites: `sniffer.py`
+### 2. Bytes and site names: `sniffer.py`
 
-Uma thread por placa de rede lê os pacotes pelo Npcap. Para cada pacote, o
-coletor lê **só os cabeçalhos** (IP, TCP/UDP) e anota: qual conexão é, se o
-pacote saiu ou chegou ao PC e o tamanho dele.
+One thread per network adapter reads packets through Npcap. For each packet,
+the collector reads **only the headers** (IP, TCP/UDP) and notes: which
+connection it is, whether the packet left or arrived at the PC, and its size.
 
-Além dos tamanhos, ele aproveita os dois únicos lugares onde o **nome do site**
-trafega em texto aberto:
+Besides sizes, it uses the only two places where the **site name** travels in
+plain text:
 
-- **Resposta do DNS** – quando um programa pergunta "qual o IP de
-  `www.youtube.com`?", a resposta liga o IP ao nome.
-- **SNI do TLS** – no início de toda conexão HTTPS o navegador diz em texto
-  aberto com qual site quer falar.
+- **DNS answer** – when a program asks "what is the IP of `www.youtube.com`?",
+  the answer links the IP to the name.
+- **TLS SNI** – at the start of every HTTPS connection the browser says in
+  plain text which site it wants to talk to.
 
-O **conteúdo** dos pacotes nunca é guardado nem lido; o resto do HTTPS é
-criptografado de qualquer forma.
+Packet **contents** are never stored or read; the rest of HTTPS is encrypted
+anyway.
 
-Decisões que importam:
+Decisions that matter:
 
-- **Leitura direta da biblioteca do Npcap**, não pelo scapy: lendo pelo scapy, o
-  coletor perdia ~55% dos pacotes em downloads rápidos. Lendo direto, nenhum.
-- **Só os primeiros 2048 bytes** de cada pacote são copiados – o tamanho real
-  vem do cabeçalho IP, e 2048 bytes bastam para o SNI.
-- **Buffer de 8 MB por placa** na memória do kernel. Mais que isso não melhorou
-  nada e aumentaria o uso de memória não paginada do Windows.
+- **Reads the Npcap library directly**, not through scapy: reading through
+  scapy, the collector lost ~55% of packets on fast downloads. Reading directly,
+  none.
+- **Only the first 2048 bytes** of each packet are copied – the real size comes
+  from the IP header, and 2048 bytes are enough for the SNI.
+- **8 MB buffer per adapter** in kernel memory. More than that didn't improve
+  anything and would increase Windows non-paged memory usage.
 
-### 3. Bytes → programa: `usage.py`
+### 3. Bytes → program: `usage.py`
 
-A captura entrega "a conexão local 50000 ↔ 142.250.79.46:443 recebeu 1,2 MB".
-O `usage` olha o mapa porta → programa e soma esses bytes no programa certo,
-e também por destino. Com o tempo entre duas voltas, calcula a velocidade.
+The capture reports "local connection 50000 ↔ 142.250.79.46:443 received 1.2 MB".
+`usage` looks up the port → program map and adds those bytes to the right
+program, and also per destination. With the time between two rounds, it
+computes the speed.
 
-Se a porta já fechou antes da volta seguinte (conexões muito curtas), não há
-mais como saber o dono: esses bytes vão para **"Programas já encerrados"**.
+If the port has already closed before the next round (very short connections),
+there is no way to know the owner anymore: those bytes go to **"Programs that
+have exited"**.
 
-Os totais são mantidos depois que a conexão fecha – um programa que baixou
-50 MB e terminou continua aparecendo com os 50 MB.
+Totals are kept after the connection closes – a program that downloaded 50 MB
+and finished keeps showing its 50 MB.
 
-### 4. De quem é cada IP: `ipdb.py`, `resolver.py`, `friendly.py`
+### 4. Who owns each IP: `ipdb.py`, `resolver.py`, `friendly.py`
 
-Um IP sozinho não diz nada a um leigo. O coletor tenta, nesta ordem:
+An IP alone means nothing to a non-technical person. The collector tries, in
+this order:
 
-1. **Nome do site** visto pela captura (DNS/SNI) – ex.: `mail.google.com`.
-2. **DNS reverso** – pergunta ao DNS o nome do servidor (ex.: `…1e100.net`).
-   Feito em segundo plano e guardado em cache, para não travar nada.
-3. **Base local IP → empresa** (`backend/data/ip2asn-combined.tsv.gz`, do
-   iptoasn.com): diz a qual rede o IP pertence e o país de registro, mesmo sem
-   nome nenhum. Fica no PC – nenhum IP é enviado para fora.
+1. **Site name** seen by the capture (DNS/SNI) – e.g. `mail.google.com`.
+2. **Reverse DNS** – asks DNS for the server name (e.g. `…1e100.net`). Done in
+   the background and cached, so nothing blocks.
+3. **Local IP → company database** (`backend/data/ip2asn-combined.tsv.gz`, from
+   iptoasn.com): says which network the IP belongs to and its registration
+   country, even with no name at all. It stays on the PC – no IP is sent out.
 
-O `friendly.py` traduz tudo para português: `chrome.exe` → "Google Chrome",
-`1e100.net` → "Google", `AMAZON-02` → "Amazon (AWS)", porta 443 → "Conexão
-segura (HTTPS)". Também marca destinos que são **rastreadores** conhecidos.
+`friendly.py` turns everything into plain English: `chrome.exe` → "Google
+Chrome", `1e100.net` → "Google", `AMAZON-02` → "Amazon (AWS)", port 443 →
+"Secure connection (HTTPS)". It also flags destinations that are known
+**trackers**.
 
-> O país é o de **registro da rede**, não onde o servidor está fisicamente –
-> um servidor do Google em São Paulo aparece como "Estados Unidos".
+> The country is where the **network is registered**, not where the server
+> physically is – a Google server in São Paulo shows up as "United States".
 
-### 5. Alertas: `alerts.py`
+### 5. Alerts: `alerts.py`
 
-Regras simples aplicadas ao resumo de cada volta. Cada alerta diz o que
-aconteceu e o que fazer, e tem um nível:
+Simple rules applied to each round's summary. Each alert says what happened and
+what to do, and has a level:
 
-| Regra | Nível |
+| Rule | Level |
 |---|---|
-| Programa rodando de Downloads, Temp, Lixeira ou pasta Pública e usando a internet | Atenção; Perigo se enviou ≥ 1 MB |
-| Programa desconhecido enviando ≥ 10 MB, ou ≥ 1 MB/s agora | Atenção; Perigo a partir de 100 MB |
-| Qualquer programa enviando ≥ 1 MB para servidores não identificados | Atenção |
-| Programa conhecido enviando ≥ 200 MB e mais do que recebe (ex.: backup) | Informação |
-| Conversa com rastreadores conhecidos | Informação |
+| Program running from Downloads, Temp, the Recycle Bin or the Public folder and using the internet | Warning; Danger if it sent ≥ 1 MB |
+| Unknown program sending ≥ 10 MB, or ≥ 1 MB/s right now | Warning; Danger from 100 MB |
+| Any program sending ≥ 1 MB to unidentified servers | Warning |
+| Known program sending ≥ 200 MB and more than it receives (e.g. backup) | Info |
+| Talking to known trackers | Info |
 
-O coletor **lembra o caminho** de cada programa já visto, para que um alerta
-de "pasta suspeita" não desapareça quando o programa termina de enviar e fecha.
+The collector **remembers the path** of every program it has seen, so a
+"suspicious folder" alert doesn't disappear when the program finishes sending
+and exits.
 
-### 6. Avisos do Windows: `notifier.py`
+### 6. Windows notifications: `notifier.py`
 
-Alertas de Atenção e Perigo viram notificações nativas do Windows, mostradas
-pelo PowerShell (por isso aparecem como "Windows PowerShell"). Cada alerta
-notifica uma vez – de novo só se piorar –, com no máximo 5 por minuto.
+Warning and Danger alerts become native Windows notifications, shown through
+PowerShell (which is why they appear as "Windows PowerShell"). Each alert
+notifies once – again only if it gets worse – with at most 5 per minute.
 
-O texto do alerta contém o **nome do programa**, que um malware controla. Por
-isso ele nunca entra no comando: vai escapado como XML pela entrada padrão de
-um script fixo, o que impede injeção de comandos por um nome de arquivo malicioso.
+The alert text contains the **program name**, which malware controls. That's
+why it never goes into the command: it is passed XML-escaped through the
+standard input of a fixed script, which prevents command injection through a
+malicious file name.
 
-### 7. Histórico: `history.py`
+### 7. History: `history.py`
 
-Um arquivo SQLite em `backend/data/history.sqlite3` guarda:
+A SQLite file at `backend/data/history.sqlite3` stores:
 
-- **uso por programa, por hora** (bytes enviados e recebidos);
-- **cada alerta visto**, com o pior nível e quando foi visto pela primeira e
-  última vez.
+- **usage per program, per hour** (bytes sent and received);
+- **every alert seen**, with its worst level and when it was first and last seen.
 
-Os dados mais antigos que **90 dias** são apagados automaticamente.
+Data older than **90 days** is deleted automatically. Histories recorded by
+older, Portuguese-language versions are migrated to the English levels and
+categories when the file is opened.
 
-### 8. A API: `api.py`
+### 8. The API: `api.py`
 
-Servidor web local (FastAPI) que só aceita conexões do próprio PC
-(`127.0.0.1`). Também entrega os arquivos da interface já compilada.
+Local web server (FastAPI) that only accepts connections from the PC itself
+(`127.0.0.1`). It also serves the files of the built UI.
 
-| Rota | O que devolve |
+| Route | What it returns |
 |---|---|
-| `GET /api/snapshot` | Programas, destinos, tráfego, alertas, velocidade dos últimos minutos, uso de hoje e o estado de cada peça |
-| `GET /api/history?days=1\|7\|30` | Resumo do período: série por hora/dia, ranking de programas e alertas |
-| `GET /api/health` | Se o coletor, a captura e a base de IPs estão funcionando |
+| `GET /api/snapshot` | Programs, destinations, traffic, alerts, speed over the last few minutes, today's usage and the status of each piece |
+| `GET /api/history?days=1\|7\|30` | Summary of the period: hourly/daily series, program ranking and alerts |
+| `GET /api/health` | Whether the collector, the capture and the IP database are working |
 
-## Rodando escondido com o Windows
+## Running hidden with Windows
 
-`autostart.py` registra o coletor na chave de inicialização **do seu usuário**
-(`HKCU\…\Run`), sem precisar de administrador. No login, o Windows roda
-`pythonw.exe start_collector.pyw` – a versão do Python sem janela. Sem terminal,
-os registros vão para `backend/data/collector.log` (até 3 MB).
+`autostart.py` registers the collector in **your user's** startup key
+(`HKCU\…\Run`), no administrator needed. At login, Windows runs
+`pythonw.exe start_collector.pyw` – the windowless version of Python. With no
+terminal, logs go to `backend/data/collector.log` (up to 3 MB).
 
-## Privacidade
+## Privacy
 
-- Tudo fica no PC: a API só escuta em `127.0.0.1` e nenhum dado é enviado
-  para serviços externos – nem os IPs (a base de empresas é local).
-- O conteúdo dos pacotes nunca é guardado; só tamanhos e os nomes de sites que
-  já trafegam em texto aberto.
+- Everything stays on the PC: the API only listens on `127.0.0.1` and no data is
+  sent to external services – not even the IPs (the company database is local).
+- Packet contents are never stored; only sizes and the site names that already
+  travel in plain text.
 
-## Limitações
+## Limitations
 
-- É um **monitor, não um antivírus**: um malware que se injeta num programa
-  legítimo aparece com o nome desse programa, e rootkits podem esconder
-  conexões do próprio Windows.
-- Os bytes contados são os que passaram na rede, com cabeçalhos e
-  retransmissões: um download de 47,7 MB aparece como ~50 MB.
-- Com o DNS criptografado (ex.: "Real Site" do Avast), o nome dos sites vem só
-  do SNI; conexões QUIC (HTTP/3) ficam só com o nome da empresa.
-- O histórico só cobre o tempo em que o coletor estava rodando.
+- It is a **monitor, not an antivirus**: malware that injects itself into a
+  legitimate program shows up under that program's name, and rootkits can hide
+  connections from Windows itself.
+- The bytes counted are what went over the network, including headers and
+  retransmissions: a 47.7 MB download shows up as ~50 MB.
+- With encrypted DNS (e.g. Avast's "Real Site"), site names come only from the
+  SNI; QUIC (HTTP/3) connections only get the company name.
+- The history only covers the time the collector was running.
 
-## Mapa dos arquivos
+## File map
 
-| Arquivo | Papel |
+| File | Role |
 |---|---|
-| `wiresharkeasy/api.py` | Monta tudo, roda o ciclo de 2 s e serve a API |
-| `wiresharkeasy/collector.py` | Conexões do Windows e o resumo por programa |
-| `wiresharkeasy/sniffer.py` | Captura pelo Npcap: bytes por conexão, DNS e SNI |
-| `wiresharkeasy/usage.py` | Soma bytes por programa e calcula velocidades |
-| `wiresharkeasy/ipdb.py` | Base local IP → empresa e país |
-| `wiresharkeasy/resolver.py` | DNS reverso em segundo plano |
-| `wiresharkeasy/friendly.py` | Traduções para português e lista de rastreadores |
-| `wiresharkeasy/alerts.py` | Regras de alerta |
-| `wiresharkeasy/notifier.py` | Notificações do Windows |
-| `wiresharkeasy/history.py` | Histórico em SQLite |
-| `wiresharkeasy/autostart.py` | Liga/desliga o início com o Windows |
-| `wiresharkeasy/__main__.py` | Ponto de entrada (`python -m wiresharkeasy`) |
-| `start_collector.pyw` | Lançador sem janela usado no login |
-| `wiresharkeasy/e2e_server.py`, `e2e_server.py` | Servidor dos testes e2e, com dados de cenário em vez da rede real |
+| `netlens/api.py` | Wires everything together, runs the 2 s cycle and serves the API |
+| `netlens/collector.py` | Windows connections and the per-program summary |
+| `netlens/sniffer.py` | Npcap capture: bytes per connection, DNS and SNI |
+| `netlens/usage.py` | Sums bytes per program and computes speeds |
+| `netlens/ipdb.py` | Local IP → company and country database |
+| `netlens/resolver.py` | Reverse DNS in the background |
+| `netlens/friendly.py` | Plain-English names and the tracker list |
+| `netlens/alerts.py` | Alert rules |
+| `netlens/notifier.py` | Windows notifications |
+| `netlens/history.py` | SQLite history |
+| `netlens/autostart.py` | Turns starting with Windows on/off |
+| `netlens/__main__.py` | Entry point (`python -m netlens`) |
+| `start_collector.pyw` | Windowless launcher used at login |
+| `netlens/e2e_server.py`, `e2e_server.py` | e2e test server, with scenario data instead of the real network |

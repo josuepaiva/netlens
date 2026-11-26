@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react'
 
-const KEY = 'wiresharkeasy:dismissed-alerts'
+const KEY = 'netlens:dismissed-alerts'
 
 function load(storage) {
   try {
@@ -10,7 +10,7 @@ function load(storage) {
   }
 }
 
-/** Lembra (neste navegador) quais alertas o usuario ja dispensou e em que nivel. */
+/** Remembers (in this browser) which alerts the user has dismissed, and at which level. */
 export function useDismissedAlerts(storage = globalThis.localStorage) {
   const [dismissed, setDismissed] = useState(() => load(storage))
 
@@ -21,7 +21,7 @@ export function useDismissedAlerts(storage = globalThis.localStorage) {
         try {
           storage?.setItem(KEY, JSON.stringify(next))
         } catch {
-          // Sem armazenamento (janela anonima etc.): vale so ate fechar a pagina
+          // No storage (private window etc.): only lasts until the page is closed
         }
         return next
       })

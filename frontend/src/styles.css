@@ -11,10 +11,10 @@
   --grid: #262a33;
   --accent: #3987e5;
   --accent-soft: rgba(57, 135, 229, 0.14);
-  /* series validadas (dataviz): slot 1 azul, slot 2 laranja, tema escuro */
+  /* validated series (dataviz): slot 1 blue, slot 2 orange, dark theme */
   --series-down: #3987e5;
   --series-up: #d95926;
-  /* status: fixos, sempre com icone + texto */
+  /* status: fixed, always icon + text */
   --good: #0ca30c;
   --warning: #fab219;
   --critical: #d03b3b;
@@ -597,7 +597,7 @@ button.tile:hover {
   color: var(--warn-text);
 }
 
-/* setas de trafego: azul = baixado, laranja = enviado (as cores das series dos graficos) */
+/* traffic arrows: blue = downloaded, orange = uploaded (the colors of the chart series) */
 .arrow {
   display: inline-flex;
   align-items: center;
@@ -647,7 +647,7 @@ button.tile:hover {
   border: 0;
 }
 
-/* setas so aparecem no layout compacto do celular (no desktop o cabecalho da coluna ja diz) */
+/* arrows only show in the compact phone layout (on desktop the column header already says it) */
 .cell-arrow {
   display: none;
 }
@@ -664,7 +664,7 @@ button.tile:hover {
   font-variant-numeric: tabular-nums;
 }
 
-/* ---------- program cards (pagina Programas) ---------- */
+/* ---------- program cards (Programs page) ---------- */
 .toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -756,13 +756,13 @@ button.tile:hover {
 }
 
 .badge-warn,
-.badge-atencao {
+.badge-warning {
   border-color: transparent;
   background: var(--warn-bg);
   color: var(--warn-text);
 }
 
-.badge-perigo {
+.badge-danger {
   border-color: transparent;
   background: var(--error-bg);
   color: var(--error-text);
@@ -827,19 +827,19 @@ button.tile:hover {
   border-left-color: var(--accent);
 }
 
-.alert-atencao {
+.alert-warning {
   border-left-color: var(--warning);
 }
 
-.alert-atencao .alert-level {
+.alert-warning .alert-level {
   color: var(--warn-text);
 }
 
-.alert-perigo {
+.alert-danger {
   border-left-color: var(--critical);
 }
 
-.alert-perigo .alert-level {
+.alert-danger .alert-level {
   color: var(--error-text);
 }
 
@@ -954,8 +954,8 @@ button.tile:hover {
   justify-content: center;
 }
 
-/* barras empilhadas: 2px de "vao" na cor da superficie entre os segmentos,
-   ponta arredondada so no topo da pilha, base reta */
+/* stacked bars: a 2px "gap" in the surface color between segments,
+   rounded tip only at the top of the stack, flat base */
 .stack {
   display: flex;
   flex-direction: column;
@@ -1005,7 +1005,7 @@ button.tile:hover {
   display: flex;
   gap: 2px;
   margin-top: 4px;
-  overflow: hidden; /* rotulo comprido nunca empurra a pagina para os lados */
+  overflow: hidden; /* a long label never pushes the page sideways */
 }
 
 .bar-labels span {
@@ -1046,7 +1046,7 @@ button.tile:hover {
   background: var(--accent);
 }
 
-/* ---------- avisos ---------- */
+/* ---------- notices ---------- */
 .notice {
   margin: 0 0 16px;
   padding: 10px 14px;
@@ -1079,7 +1079,7 @@ button.link {
   text-decoration: underline;
 }
 
-/* ---------- responsivo ---------- */
+/* ---------- responsive ---------- */
 @media (max-width: 1180px) {
   .tiles {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1130,12 +1130,12 @@ button.link {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  /* numero impar de cartoes: o ultimo ocupa a linha toda em vez de ficar sobrando */
+  /* odd number of cards: the last one takes the whole row instead of hanging alone */
   .tiles:not(.tiles-3) > :last-child:nth-child(odd) {
     grid-column: span 2;
   }
 
-  /* os 3 totais do historico cabem lado a lado com numero menor */
+  /* the 3 history totals fit side by side with a smaller number */
   .tiles.tiles-3 {
     gap: 8px;
   }
@@ -1148,7 +1148,7 @@ button.link {
     font-size: 1.15rem;
   }
 
-  /* tabela de destinos vira uma lista compacta: quem a esquerda, dados a direita */
+  /* the destinations table becomes a compact list: who on the left, data on the right */
   .destinations-table thead {
     display: none;
   }
@@ -1201,7 +1201,7 @@ button.link {
     color: var(--muted);
   }
 
-  /* destinos de um programa: empresa e servico a esquerda, dados a direita */
+  /* a program's destinations: company and service on the left, data on the right */
   .app-destinations thead {
     display: none;
   }

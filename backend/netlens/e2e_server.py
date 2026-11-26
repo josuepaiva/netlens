@@ -1,10 +1,10 @@
-"""Servidor para os testes e2e: o app de verdade (API, alertas, historico, notificador e
-interface compilada), mas com as fontes de dados trocadas por um cenario controlado.
+"""Server for the e2e tests: the real app (API, alerts, history, notifier and built UI),
+but with the data sources swapped for a controlled scenario.
 
-Nada aqui toca a rede do PC, o Npcap, a base de IPs real, o historico real ou as
-notificacoes do Windows. Rotas /__e2e/* (so neste servidor) trocam o cenario.
+Nothing here touches the PC's network, Npcap, the real IP database, the real history or
+Windows notifications. The /__e2e/* routes (only on this server) change the scenario.
 
-Uso: python e2e_server.py  (porta 8799; o coletor de verdade fica na 8765)
+Usage: python e2e_server.py  (port 8799; the real collector uses 8765)
 """
 
 import tempfile
@@ -25,7 +25,7 @@ E2E_PORT = 8799
 
 
 class Scenario:
-    """Estado que as fontes falsas leem. Recriado a cada /__e2e/reset."""
+    """State the fake sources read. Recreated on every /__e2e/reset."""
 
     def __init__(self, spec, data_dir):
         self.connections = [
@@ -66,10 +66,10 @@ class Scenario:
         for row in rows:
             when = now - timedelta(days=row.get("days_ago", 0), hours=row.get("hours_ago", 0))
             self.history._clock = lambda when=when: when
-            self.history.record_usage({(row["app"], row.get("category", "Outro")): (row["sent"], row["received"])})
+            self.history.record_usage({(row["app"], row.get("category", "Other")): (row["sent"], row["received"])})
         self.history._clock = real_clock
 
-    # --- fontes falsas no formato que create_app espera ---
+    # --- fake sources in the shape create_app expects ---
 
     def read(self):
         return list(self.connections)
@@ -79,7 +79,7 @@ class Scenario:
 
     def show_notification(self, title, message):
         if self.notifications_fail:
-            raise OSError("PowerShell indisponível (cenário de teste)")
+            raise OSError("PowerShell unavailable (test scenario)")
         self.notifications.append({"title": title, "message": message})
 
 
@@ -87,7 +87,7 @@ class _Capture:
     def __init__(self, scenario):
         self._s = scenario
         self.ledger = self
-        self.detail = None if scenario.capture_status == "ready" else "O Npcap não está instalado."
+        self.detail = None if scenario.capture_status == "ready" else "Npcap is not installed."
 
     @property
     def status(self):
@@ -122,10 +122,10 @@ class _Resolver:
 
 
 class E2EServer:
-    """App ASGI que encaminha para o app do cenario atual; /__e2e/* controla o cenario."""
+    """ASGI app that forwards to the current scenario's app; /__e2e/* controls the scenario."""
 
     def __init__(self, data_dir=None):
-        self._data_dir = data_dir or tempfile.mkdtemp(prefix="wiresharkeasy-e2e-")
+        self._data_dir = data_dir or tempfile.mkdtemp(prefix="netlens-e2e-")
         self.scenario = None
         self.app = None
         self.control = self._build_control()
@@ -144,7 +144,7 @@ class E2EServer:
             read_owners=scenario.read_owners,
             history=scenario.history,
             notifier=AlertNotifier(show=scenario.show_notification, background=False),
-            background=False,  # o teste decide quando ler: cada /api/snapshot faz uma leitura
+            background=False,  # the test decides when to read: each /api/snapshot does one reading
         )
 
     def _build_control(self):

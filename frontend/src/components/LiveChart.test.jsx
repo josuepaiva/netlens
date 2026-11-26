@@ -19,8 +19,8 @@ describe('LiveChart', () => {
     const { container } = render(<LiveChart timeline={timeline} />)
     expect(container.querySelectorAll('.series-line')).toHaveLength(2)
     expect(container.querySelectorAll('.series-area')).toHaveLength(2)
-    expect(plot()).toHaveAccessibleName(/Agora: baixando 2 KB\/s, enviando 100 B\/s/)
-    expect(screen.getByText('5 KB/s')).toBeInTheDocument() // topo do eixo arredondado
+    expect(plot()).toHaveAccessibleName(/Now: downloading 2 KB\/s, uploading 100 B\/s/)
+    expect(screen.getByText('5 KB/s')).toBeInTheDocument() // rounded top of the axis
   })
 
   it('shows both series for the moment under the pointer', () => {
@@ -29,8 +29,8 @@ describe('LiveChart', () => {
 
     const tooltip = screen.getByRole('tooltip')
     expect(tooltip).toHaveTextContent('21:00:02')
-    expect(tooltip).toHaveTextContent('3,9 KB/sbaixando')
-    expect(tooltip).toHaveTextContent('300 B/senviando')
+    expect(tooltip).toHaveTextContent('3.9 KB/sdownloading')
+    expect(tooltip).toHaveTextContent('300 B/suploading')
 
     fireEvent.mouseLeave(plot())
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
@@ -52,7 +52,7 @@ describe('LiveChart', () => {
 
   it('waits for at least two points', () => {
     render(<LiveChart timeline={timeline.slice(0, 1)} />)
-    expect(screen.getByText('Juntando os primeiros segundos de dados…')).toBeInTheDocument()
+    expect(screen.getByText('Gathering the first few seconds of data…')).toBeInTheDocument()
   })
 
   it('shows a custom message when there is no data', () => {
@@ -66,7 +66,7 @@ describe('niceMax', () => {
     [0, 1024],
     [-5, 1024],
     [600, 1000],
-    [4000, 5 * 1024], // 3,9 KB -> 5 KB
+    [4000, 5 * 1024], // 3.9 KB -> 5 KB
     [1024, 1024],
     [1500, 2 * 1024],
     [7 * 1024 * 1024, 10 * 1024 * 1024],

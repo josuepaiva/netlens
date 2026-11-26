@@ -10,26 +10,26 @@ LOG_FILE = DATA_DIR / "collector.log"
 
 
 def log_to_file(path):
-    """Sem janela (pythonw) nao ha terminal: os registros vao para um arquivo que nao cresce sem fim."""
+    """Without a window (pythonw) there is no terminal: logs go to a file that does not grow forever."""
     path.parent.mkdir(parents=True, exist_ok=True)
     handler = RotatingFileHandler(path, maxBytes=1_000_000, backupCount=2, encoding="utf-8")
     handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
     root = logging.getLogger()
     root.addHandler(handler)
     root.setLevel(logging.INFO)
-    # A pagina consulta a API a cada 3 s: registrar cada acesso so enche o arquivo
+    # The page polls the API every 3 s: logging every request just fills the file
     logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
     return handler
 
 
 def main(run=uvicorn.run, headless=None):
     if headless is None:
-        headless = sys.stderr is None  # pythonw.exe nao tem terminal
+        headless = sys.stderr is None  # pythonw.exe has no terminal
     if headless:
         log_to_file(LOG_FILE)
-    # So escuta no proprio PC: os dados de rede nao devem sair dele.
+    # Listen on this PC only: network data must not leave it.
     run(
-        "wiresharkeasy.api:create_app",
+        "netlens.api:create_app",
         factory=True,
         host="127.0.0.1",
         port=8765,

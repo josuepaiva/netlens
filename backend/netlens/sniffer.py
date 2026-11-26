@@ -1,7 +1,7 @@
-"""Captura de pacotes (via Npcap) para medir o volume de dados e descobrir o nome real dos sites.
+"""Packet capture (via Npcap) to measure data volume and find the real names of sites.
 
-Nao guarda o conteudo dos pacotes: so conta bytes por conexao e le dois nomes que
-trafegam em texto aberto - a resposta do DNS e o SNI do inicio de uma conexao HTTPS.
+It does not store packet contents: it only counts bytes per connection and reads two names
+that travel in plain text - the DNS answer and the SNI at the start of an HTTPS connection.
 """
 
 import socket
@@ -37,14 +37,14 @@ class Packet:
     payload: bytes
 
 
-# --- decodificacao dos cabecalhos (sem scapy, para aguentar muitos pacotes por segundo) ---
+# --- header decoding (without scapy, to keep up with many packets per second) ---
 
 _ETH_IPV4, _ETH_IPV6, _ETH_VLAN = 0x0800, 0x86DD, 0x8100
 _TCP, _UDP = 6, 17
 
 
 def parse_frame(frame, link="ether"):
-    """Bytes capturados -> Packet, ou None se nao for TCP/UDP sobre IP."""
+    """Captured bytes -> Packet, or None if it is not TCP/UDP over IP."""
     if link == "ether":
         if len(frame) < 14:
             return None
@@ -56,9 +56,9 @@ def parse_frame(frame, link="ether"):
         if ethertype not in (_ETH_IPV4, _ETH_IPV6):
             return None
         return _parse_ip(frame, offset + 2)
-    if link == "null":  # loopback do Windows: 4 bytes de cabecalho
+    if link == "null":  # Windows loopback: 4-byte header
         return _parse_ip(frame, 4)
-    return _parse_ip(frame, 0)  # IP puro (adaptadores de VPN)
+    return _parse_ip(frame, 0)  # raw IP (VPN adapters)
 
 
 def _parse_ip(frame, offset):
@@ -73,7 +73,7 @@ def _parse_ip(frame, offset):
         proto = frame[offset + 9]
         src = socket.inet_ntop(socket.AF_INET, frame[offset + 12 : offset + 16])
         dst = socket.inet_ntop(socket.AF_INET, frame[offset + 16 : offset + 20])
-        # Pacote fragmentado (offset != 0) nao traz cabecalho TCP/UDP
+        # A fragmented packet (offset != 0) has no TCP/UDP header
         if struct.unpack_from("!H", frame, offset + 6)[0] & 0x1FFF:
             return None
         l4 = offset + ihl
@@ -106,12 +106,12 @@ def _parse_ip(frame, offset):
 
 
 def parse_sni(payload):
-    """Nome do site no ClientHello do TLS (o inicio de toda conexao HTTPS), ou None."""
+    """Site name in the TLS ClientHello (the start of every HTTPS connection), or None."""
     try:
-        # Registro TLS: tipo 22 (handshake); mensagem: tipo 1 (ClientHello)
+        # TLS record: type 22 (handshake); message: type 1 (ClientHello)
         if len(payload) < 43 or payload[0] != 0x16 or payload[5] != 0x01:
             return None
-        pos = 9 + 2 + 32  # cabecalhos + versao + random
+        pos = 9 + 2 + 32  # headers + version + random
         pos += 1 + payload[pos]  # session id
         pos += 2 + struct.unpack_from("!H", payload, pos)[0]  # cipher suites
         pos += 1 + payload[pos]  # compression
@@ -133,7 +133,7 @@ def parse_sni(payload):
 
 
 def parse_dns_answers(payload):
-    """Resposta de DNS -> [(ip, nome pedido)]. O nome e o que o programa pediu, nao o CNAME final."""
+    """DNS answer -> [(ip, requested name)]. The name is what the program asked for, not the final CNAME."""
     try:
         from scapy.layers.dns import DNS
 
@@ -149,11 +149,11 @@ def parse_dns_answers(payload):
         return []
 
 
-# --- contabilidade ---
+# --- accounting ---
 
 
 class TrafficLedger:
-    """Acumula bytes por conexao e nomes de sites vistos, de forma segura entre threads."""
+    """Accumulates bytes per connection and the site names seen, thread-safely."""
 
     def __init__(self):
         self._lock = threading.Lock()
@@ -191,7 +191,7 @@ class TrafficLedger:
                 self._sites.popitem(last=False)
 
     def drain(self):
-        """Bytes de cada conexao desde a ultima chamada: {Flow: (enviados, recebidos)}."""
+        """Bytes for each connection since the last call: {Flow: (sent, received)}."""
         with self._lock:
             flows, self._flows = self._flows, {}
         return {flow: tuple(counts) for flow, counts in flows.items()}
@@ -210,11 +210,11 @@ def local_ips(ps=psutil):
     }
 
 
-# --- captura de verdade ---
+# --- real capture ---
 
 
 class CaptureService:
-    """Le os pacotes de todas as placas de rede em threads de fundo e alimenta o TrafficLedger."""
+    """Reads packets from every network adapter in background threads and feeds the TrafficLedger."""
 
     def __init__(self, ledger, open_sockets=None, get_local_ips=local_ips):
         self.ledger = ledger
@@ -236,10 +236,10 @@ class CaptureService:
             return self
         if not sockets:
             self.status = "unavailable"
-            self.detail = "Nenhuma placa de rede disponível para captura."
+            self.detail = "No network adapter available for capture."
             return self
         self._refresh_ips(force=True)
-        # Antes de iniciar as threads: se uma falhar logo, o erro dela nao pode ser sobrescrito
+        # Before starting the threads: if one fails right away, its error must not be overwritten
         self.status = "ready"
         for sock, link in sockets:
             thread = threading.Thread(target=self._run, args=(sock, link), daemon=True)
@@ -275,9 +275,9 @@ class CaptureService:
             sock.close()
 
 
-# Le o Npcap direto: a leitura pelo scapy (recv_raw) perdia ~55% dos pacotes em downloads rapidos.
-# So os primeiros bytes de cada pacote sao copiados (o tamanho real vem do cabecalho IP);
-# 2048 bastam para o ClientHello do TLS. O buffer fica na memoria do kernel: nao exagerar.
+# Reads Npcap directly: reading through scapy (recv_raw) lost ~55% of packets on fast downloads.
+# Only the first bytes of each packet are copied (the real size comes from the IP header);
+# 2048 is enough for the TLS ClientHello. The buffer lives in kernel memory: don't overdo it.
 SNAPLEN = 2048
 KERNEL_BUFFER = 8 * 1024 * 1024
 _DLT_LINKS = {1: "ether", 0: "null", 12: "raw", 101: "raw"}
@@ -317,7 +317,7 @@ class _NpcapHandle:
             return self._c.string_at(self._data, self._hdr.contents.caplen)
         if result < 0:
             raise OSError(self._w.pcap_geterr(self._p))
-        return None  # tempo esgotado sem pacotes
+        return None  # timed out with no packets
 
     def close(self):
         self._w.pcap_close(self._p)
@@ -327,7 +327,7 @@ def _open_npcap_sockets():
     from scapy.all import conf, get_working_ifaces
 
     if not conf.use_pcap:
-        raise RuntimeError("Npcap não encontrado")
+        raise RuntimeError("Npcap not found")
     result = []
     for iface in get_working_ifaces():
         if not iface.ip or iface.ip.startswith("127.") or "loopback" in iface.description.lower():
@@ -346,5 +346,5 @@ def _open_npcap_sockets():
 def _explain(exc):
     text = str(exc) or exc.__class__.__name__
     if "npcap" in text.lower() or "winpcap" in text.lower():
-        return "O Npcap não está instalado. Instale-o (vem junto com o Wireshark) para ver o volume de dados."
-    return f"Não foi possível capturar o tráfego: {text}"
+        return "Npcap is not installed. Install it (it comes with Wireshark) to see data volume."
+    return f"Could not capture traffic: {text}"

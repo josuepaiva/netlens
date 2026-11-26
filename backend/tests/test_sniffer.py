@@ -7,7 +7,7 @@ from scapy.layers.inet import IP, TCP, UDP
 from scapy.layers.inet6 import IPv6
 from scapy.layers.l2 import ARP, Dot1Q, Ether
 
-from wiresharkeasy.sniffer import (
+from netlens.sniffer import (
     CaptureService,
     Flow,
     Packet,
@@ -21,10 +21,10 @@ LOCAL = {"192.168.0.6", "2804:14c::6"}
 
 
 def client_hello(server_name):
-    """ClientHello TLS minimo com a extensao server_name."""
+    """Minimal TLS ClientHello with the server_name extension."""
     name = server_name.encode()
     sni = struct.pack("!HBH", len(name) + 3, 0, len(name)) + name
-    extensions = struct.pack("!HH", 0x000B, 2) + b"\x01\x00"  # ec_point_formats, antes do SNI
+    extensions = struct.pack("!HH", 0x000B, 2) + b"\x01\x00"  # ec_point_formats, before the SNI
     extensions += struct.pack("!HH", 0, len(sni)) + sni
     body = b"\x03\x03" + b"\x00" * 32 + b"\x00" + struct.pack("!H", 2) + b"\x13\x01" + b"\x01\x00"
     body += struct.pack("!H", len(extensions)) + extensions
@@ -76,7 +76,7 @@ def test_ethernet_padding_is_not_payload():
         bytes(Ether() / IP(src="1.1.1.1", dst="2.2.2.2") / TCP())[:30],
         bytes(Ether(type=0x0800)) + b"\x70" + b"\x00" * 30,
     ],
-    ids=["vazio", "curto", "arp", "icmp", "fragmento", "tcp-cortado", "versao-ip-invalida"],
+    ids=["empty", "short", "arp", "icmp", "fragment", "truncated-tcp", "invalid-ip-version"],
 )
 def test_parse_frame_ignores_what_it_cannot_use(frame):
     assert parse_frame(frame) is None
@@ -92,7 +92,7 @@ def test_parse_sni_reads_server_name():
 @pytest.mark.parametrize(
     "payload",
     [b"", b"GET / HTTP/1.1\r\n", b"\x17\x03\x03" + b"\x00" * 60, client_hello("site.com")[:50]],
-    ids=["vazio", "http", "dados-tls", "cortado"],
+    ids=["empty", "http", "tls-data", "truncated"],
 )
 def test_parse_sni_rejects_other_payloads(payload):
     assert parse_sni(payload) is None
@@ -131,7 +131,7 @@ def test_ledger_counts_sent_and_received_per_flow_and_drains():
     ledger.observe(Packet("tcp", "192.168.0.6", 50000, "8.8.8.8", 443, 100, b""), LOCAL)
     ledger.observe(Packet("tcp", "8.8.8.8", 443, "192.168.0.6", 50000, 1500, b""), LOCAL)
     ledger.observe(Packet("tcp", "8.8.8.8", 443, "192.168.0.6", 50000, 1500, b""), LOCAL)
-    ledger.observe(Packet("udp", "10.9.9.9", 1, "10.9.9.8", 2, 999, b""), LOCAL)  # nao e deste PC
+    ledger.observe(Packet("udp", "10.9.9.9", 1, "10.9.9.8", 2, 999, b""), LOCAL)  # not from this PC
 
     assert ledger.drain() == {Flow("tcp", 50000, "8.8.8.8", 443): (100, 3000)}
     assert ledger.drain() == {}
@@ -150,12 +150,12 @@ def test_ledger_learns_site_names_from_sni_and_dns():
 
 def test_ledger_ignores_sni_from_received_packets():
     ledger = TrafficLedger()
-    ledger.observe(Packet("tcp", "104.16.1.1", 443, "192.168.0.6", 50000, 300, client_hello("falso.com")), LOCAL)
+    ledger.observe(Packet("tcp", "104.16.1.1", 443, "192.168.0.6", 50000, 300, client_hello("fake.com")), LOCAL)
     assert ledger.site_for("104.16.1.1") is None
 
 
 def test_ledger_caps_site_names(monkeypatch):
-    monkeypatch.setattr("wiresharkeasy.sniffer.MAX_SITE_NAMES", 2)
+    monkeypatch.setattr("netlens.sniffer.MAX_SITE_NAMES", 2)
     ledger = TrafficLedger()
     for i in range(3):
         ledger.observe(Packet("tcp", "192.168.0.6", 1, f"1.1.1.{i}", 443, 1, client_hello(f"s{i}.com")), LOCAL)
@@ -209,22 +209,22 @@ def test_capture_feeds_the_ledger():
 
 def test_capture_unavailable_without_npcap():
     def no_npcap():
-        raise RuntimeError("Npcap não encontrado")
+        raise RuntimeError("Npcap not found")
 
     capture = CaptureService(TrafficLedger(), open_sockets=no_npcap).start()
     assert capture.status == "unavailable"
-    assert "Instale-o" in capture.detail
+    assert "Install it" in capture.detail
 
 
 def test_capture_unavailable_without_interfaces():
     capture = CaptureService(TrafficLedger(), open_sockets=lambda: []).start()
     assert capture.status == "unavailable"
-    assert "Nenhuma placa" in capture.detail
+    assert "No network adapter" in capture.detail
 
 
 def test_capture_reports_a_broken_socket():
-    sock = FakeSocket([], error=OSError("placa removida"))
+    sock = FakeSocket([], error=OSError("adapter removed"))
     capture = CaptureService(TrafficLedger(), open_sockets=lambda: [(sock, "ether")], get_local_ips=lambda: LOCAL).start()
     assert wait_for(lambda: capture.status == "unavailable")
-    assert "placa removida" in capture.detail
+    assert "adapter removed" in capture.detail
     assert sock.closed

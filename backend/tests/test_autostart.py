@@ -2,8 +2,8 @@ import logging
 
 import pytest
 
-from wiresharkeasy import __main__ as entry
-from wiresharkeasy.autostart import VALUE_NAME, main, startup_command
+from netlens import __main__ as entry
+from netlens.autostart import VALUE_NAME, main, startup_command
 
 
 class FakeRegistry:
@@ -29,38 +29,38 @@ def run(args, registry, command_factory=lambda: '"pythonw.exe" "start_collector.
 def test_install_status_uninstall_cycle():
     registry = FakeRegistry()
 
-    assert run(["status"], registry) == (0, ["Desativado."])
+    assert run(["status"], registry) == (0, ["Disabled."])
 
     code, lines = run(["install"], registry)
     assert code == 0
     assert registry.values[VALUE_NAME] == '"pythonw.exe" "start_collector.pyw"'
-    assert "iniciar junto com o Windows" in lines[0]
+    assert "start with Windows" in lines[0]
 
-    assert run(["status"], registry) == (0, ['Ativado: "pythonw.exe" "start_collector.pyw"'])
+    assert run(["status"], registry) == (0, ['Enabled: "pythonw.exe" "start_collector.pyw"'])
 
-    assert run(["uninstall"], registry) == (0, ["O coletor não vai mais iniciar com o Windows."])
+    assert run(["uninstall"], registry) == (0, ["The collector will no longer start with Windows."])
     assert VALUE_NAME not in registry.values
 
 
 def test_uninstall_when_not_installed():
-    assert run(["uninstall"], FakeRegistry()) == (0, ["Já estava desativado."])
+    assert run(["uninstall"], FakeRegistry()) == (0, ["It was already disabled."])
 
 
-@pytest.mark.parametrize("args", [[], ["ligar"], ["install", "extra"]])
+@pytest.mark.parametrize("args", [[], ["enable"], ["install", "extra"]])
 def test_invalid_usage(args):
     code, lines = run(args, FakeRegistry())
     assert code == 2
-    assert lines[0].startswith("Uso:")
+    assert lines[0].startswith("Usage:")
 
 
 def test_install_fails_cleanly_without_pythonw():
     def missing():
-        raise FileNotFoundError("pythonw.exe não encontrado")
+        raise FileNotFoundError("pythonw.exe not found")
 
     registry = FakeRegistry()
     code, lines = run(["install"], registry, command_factory=missing)
     assert code == 1
-    assert "pythonw.exe não encontrado" in lines[0]
+    assert "pythonw.exe not found" in lines[0]
     assert registry.values == {}
 
 
@@ -76,8 +76,8 @@ def test_startup_command_points_to_pythonw_and_launcher(tmp_path):
 
 def test_startup_command_requires_both_files(tmp_path):
     (tmp_path / "pythonw.exe").touch()
-    with pytest.raises(FileNotFoundError, match="Lançador"):
-        startup_command(tmp_path / "python.exe", tmp_path / "nao-existe.pyw")
+    with pytest.raises(FileNotFoundError, match="launcher"):
+        startup_command(tmp_path / "python.exe", tmp_path / "does-not-exist.pyw")
     with pytest.raises(FileNotFoundError, match="pythonw"):
         startup_command(tmp_path / "outra" / "python.exe", tmp_path / "x.pyw")
 
@@ -86,7 +86,7 @@ def test_launcher_file_exists_next_to_the_package():
     assert startup_command().endswith('start_collector.pyw"')
 
 
-# --- entrada do coletor ---
+# --- collector entry point ---
 
 
 def test_headless_run_logs_to_a_file(tmp_path, monkeypatch):
@@ -96,7 +96,7 @@ def test_headless_run_logs_to_a_file(tmp_path, monkeypatch):
     before = list(root.handlers)
     try:
         entry.main(run=lambda *a, **kw: calls.append(kw), headless=True)
-        logging.getLogger("teste").info("coletor iniciado")
+        logging.getLogger("test").info("collector started")
         logging.getLogger("uvicorn.access").info("GET /api/snapshot 200")
         for handler in root.handlers:
             handler.flush()
@@ -109,7 +109,7 @@ def test_headless_run_logs_to_a_file(tmp_path, monkeypatch):
     assert calls[0]["log_config"] is None
     assert (calls[0]["host"], calls[0]["port"]) == ("127.0.0.1", 8765)
     log = (tmp_path / "data" / "collector.log").read_text(encoding="utf-8")
-    assert "coletor iniciado" in log
+    assert "collector started" in log
     assert "GET /api/snapshot" not in log
 
 

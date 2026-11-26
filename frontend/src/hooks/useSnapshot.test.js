@@ -15,7 +15,7 @@ describe('useSnapshot', () => {
 
   it('uses the global fetch by default without rebinding it', async () => {
     const globalFetch = vi.fn(function (url) {
-      // O fetch real lanca "Illegal invocation" quando chamado com outro `this`.
+      // The real fetch throws "Illegal invocation" when called with another `this`.
       if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation')
       return jsonResponse(snapshot)
     })
@@ -37,10 +37,10 @@ describe('useSnapshot', () => {
   })
 
   it('shows the API error detail', async () => {
-    const fetchImpl = vi.fn(() => jsonResponse({ detail: 'Não foi possível ler as conexões' }, 503))
+    const fetchImpl = vi.fn(() => jsonResponse({ detail: 'Could not read the connections' }, 503))
     const { result } = renderHook(() => useSnapshot({ fetchImpl, intervalMs: 60_000 }))
 
-    await waitFor(() => expect(result.current.error).toBe('Não foi possível ler as conexões'))
+    await waitFor(() => expect(result.current.error).toBe('Could not read the connections'))
     expect(result.current.data).toBeNull()
   })
 
@@ -48,7 +48,7 @@ describe('useSnapshot', () => {
     const fetchImpl = vi.fn(() => Promise.reject(new TypeError('Failed to fetch')))
     const { result } = renderHook(() => useSnapshot({ fetchImpl, intervalMs: 60_000 }))
 
-    await waitFor(() => expect(result.current.error).toMatch(/coletor/))
+    await waitFor(() => expect(result.current.error).toMatch(/collector/))
   })
 
   it('keeps the last good data when a later fetch fails', async () => {

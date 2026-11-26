@@ -1,11 +1,11 @@
-"""Soma os bytes capturados por programa e por destino, e calcula a velocidade atual."""
+"""Sums captured bytes per program and per destination, and computes the current speed."""
 
 import time
 
 from .friendly import friendly_app
 
-# Bytes de uma porta que ja fechou antes de descobrirmos o dono
-ENDED_APP = ("Programas já encerrados", "Outro", None)
+# Bytes from a port that closed before we found its owner
+ENDED_APP = ("Programs that have exited", "Other", None)
 
 
 def _empty():
@@ -16,13 +16,13 @@ class UsageTracker:
     def __init__(self, clock=time.monotonic):
         self._clock = clock
         self._last = None
-        self.apps = {}  # nome -> {category, process, sent, received, sent_rate, received_rate}
-        self.destinations = {}  # (nome, ip, porta) -> {proto, sent, ..., active}
+        self.apps = {}  # name -> {category, process, sent, received, sent_rate, received_rate}
+        self.destinations = {}  # (name, ip, port) -> {proto, sent, ..., active}
 
     def update(self, deltas, port_owners):
-        """deltas: {Flow: (enviados, recebidos)}; port_owners: {(proto, porta local): nome do processo}.
+        """deltas: {Flow: (sent, received)}; port_owners: {(proto, local port): process name}.
 
-        Devolve o que cada programa trocou nesta atualizacao: {(nome, categoria): (enviados, recebidos)}.
+        Returns what each program exchanged in this update: {(name, category): (sent, received)}.
         """
         now = self._clock()
         per_app = {}
@@ -67,6 +67,6 @@ class UsageTracker:
         return self.destinations.get((name, ip, port))
 
     def all_destinations(self):
-        """Todo destino que ja trocou dados, inclusive UDP/QUIC (que o Windows nao lista como
-        conexao) e os de programas ja fechados: o total gasto continua visivel."""
+        """Every destination that has exchanged data, including UDP/QUIC (which Windows does not list
+        as connections) and those of programs that have exited: the total used stays visible."""
         return list(self.destinations.items())

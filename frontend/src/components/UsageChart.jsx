@@ -3,22 +3,22 @@ import { formatBytes } from '../format.js'
 import { pointLabel } from '../history.js'
 
 const SERIES = [
-  { key: 'received', label: 'Baixado (entrada)', className: 'seg-down', swatch: 'swatch-down' },
-  { key: 'sent', label: 'Enviado (saída)', className: 'seg-up', swatch: 'swatch-up' },
+  { key: 'received', label: 'Downloaded (in)', className: 'seg-down', swatch: 'swatch-down' },
+  { key: 'sent', label: 'Uploaded (out)', className: 'seg-up', swatch: 'swatch-up' },
 ]
 
 /**
- * Barras empilhadas por hora ou por dia: baixado na base, enviado em cima.
- * Altura total = baixado + enviado; tooltip e versao em tabela trazem os dois valores.
+ * Stacked bars per hour or per day: downloaded at the bottom, uploaded on top.
+ * Total height = downloaded + uploaded; the tooltip and the table version show both values.
  */
 export default function UsageChart({ series, unit }) {
   const [hovered, setHovered] = useState(null)
   const [asTable, setAsTable] = useState(false)
   const totals = series.map((p) => p.sent + p.received)
   const max = Math.max(...totals, 0)
-  // Rotulos do eixo: no maximo ~8, para nao embolar
+  // Axis labels: at most ~8, so they do not overlap
   const labelEvery = Math.max(1, Math.ceil(series.length / 8))
-  const caption = unit === 'hour' ? 'Dados por hora' : 'Dados por dia'
+  const caption = unit === 'hour' ? 'Data per hour' : 'Data per day'
 
   return (
     <figure className="usage-chart">
@@ -33,7 +33,7 @@ export default function UsageChart({ series, unit }) {
           ))}
         </span>
         <button type="button" className="link" onClick={() => setAsTable((v) => !v)}>
-          {asTable ? 'Ver como gráfico' : 'Ver como tabela'}
+          {asTable ? 'View as chart' : 'View as table'}
         </button>
       </figcaption>
 
@@ -41,9 +41,9 @@ export default function UsageChart({ series, unit }) {
         <table className="destinations">
           <thead>
             <tr>
-              <th>{unit === 'hour' ? 'Hora' : 'Dia'}</th>
-              <th>Baixado</th>
-              <th>Enviado</th>
+              <th>{unit === 'hour' ? 'Hour' : 'Day'}</th>
+              <th>Downloaded</th>
+              <th>Uploaded</th>
               <th>Total</th>
             </tr>
           </thead>
@@ -64,7 +64,7 @@ export default function UsageChart({ series, unit }) {
           <div
             className="bars"
             role="img"
-            aria-label={`${caption}, baixado e enviado empilhados. Máximo ${formatBytes(max)}.`}
+            aria-label={`${caption}, downloaded and uploaded stacked. Maximum ${formatBytes(max)}.`}
           >
             {series.map((p, i) => (
               <div
@@ -75,7 +75,7 @@ export default function UsageChart({ series, unit }) {
                 data-testid="bar-slot"
               >
                 <div className="stack" style={{ height: max > 0 ? `${(totals[i] / max) * 100}%` : '0%' }}>
-                  {/* em coluna: o primeiro filho fica em cima (enviado), o ultimo na base (baixado) */}
+                  {/* in a column: the first child is on top (uploaded), the last at the bottom (downloaded) */}
                   {[...SERIES].reverse().map(({ key, className }) =>
                     p[key] > 0 ? (
                       <div key={key} className={`seg ${className}`} style={{ flexGrow: p[key] }} />
@@ -94,7 +94,7 @@ export default function UsageChart({ series, unit }) {
                     ))}
                     <span className="row">
                       <strong>{formatBytes(totals[i])}</strong>
-                      <span className="muted">no total</span>
+                      <span className="muted">total</span>
                     </span>
                   </div>
                 )}

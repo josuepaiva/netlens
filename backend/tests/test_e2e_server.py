@@ -1,6 +1,6 @@
 from fastapi.testclient import TestClient
 
-from wiresharkeasy.e2e_server import E2EServer
+from netlens.e2e_server import E2EServer
 
 MB = 1024 * 1024
 
@@ -24,12 +24,12 @@ def test_scenario_drives_the_real_api(tmp_path):
 
     body = c.get("/api/snapshot").json()
     [app] = body["apps"]
-    assert (app["name"], app["sent"], app["alert_level"]) == ("xyz", 150 * MB, "perigo")
-    assert app["destinations"][0]["company"] == "Hetzner (hospedagem de servidores)"
-    assert {a["id"] for a in body["alerts"]} >= {"pasta-suspeita:xyz", "envio-desconhecido:xyz"}
+    assert (app["name"], app["sent"], app["alert_level"]) == ("xyz", 150 * MB, "danger")
+    assert app["destinations"][0]["company"] == "Hetzner (server hosting)"
+    assert {a["id"] for a in body["alerts"]} >= {"suspicious-folder:xyz", "unknown-upload:xyz"}
 
     titles = [n["title"] for n in c.get("/__e2e/notifications").json()]
-    assert "xyz está rodando da pasta de arquivos temporários" in titles
+    assert "xyz is running from the temporary files folder" in titles
 
 
 def test_reset_starts_from_scratch(tmp_path):
@@ -51,7 +51,7 @@ def test_more_traffic_and_seeded_history(tmp_path):
         "/__e2e/reset",
         json={
             "owners": {"tcp:1": "chrome.exe"},
-            "history": [{"days_ago": 2, "app": "OneDrive", "category": "Armazenamento na nuvem", "sent": 5, "received": 7}],
+            "history": [{"days_ago": 2, "app": "OneDrive", "category": "Cloud storage", "sent": 5, "received": 7}],
         },
     )
     c.post("/__e2e/traffic", json=[{"local_port": 1, "ip": "1.1.1.1", "sent": 10, "received": 20}])

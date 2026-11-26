@@ -1,4 +1,4 @@
-"""API local que a interface React consulta."""
+"""Local API that the React UI queries."""
 
 import threading
 from collections import deque
@@ -20,7 +20,7 @@ from .usage import UsageTracker
 
 FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 TICK_SECONDS = 2
-TIMELINE_POINTS = 150  # ~5 minutos com uma leitura a cada 2 s
+TIMELINE_POINTS = 150  # ~5 minutes with one reading every 2 s
 
 
 def create_app(
@@ -41,10 +41,10 @@ def create_app(
     usage = usage or UsageTracker()
     history = history or HistoryStore()
     notifier = notifier or AlertNotifier()
-    lock = threading.Lock()  # o UsageTracker nao e seguro para duas leituras ao mesmo tempo
+    lock = threading.Lock()  # UsageTracker is not safe for two readings at the same time
     known_paths = {}
     stop = threading.Event()
-    # Velocidade do PC nos ultimos ~5 minutos, para o grafico ao vivo
+    # PC speed over the last ~5 minutes, for the live chart
     timeline = deque(maxlen=TIMELINE_POINTS)
 
     def snapshot(connections, include_this_pc):
@@ -60,7 +60,7 @@ def create_app(
         return apply_alerts(result)
 
     def tick(include_this_pc=False):
-        """Le a rede, contabiliza o trafego, grava o historico e devolve o resumo."""
+        """Reads the network, accounts for traffic, records history and returns the summary."""
         connections = read()
         owners = read_owners() if capture.status == "ready" else {}
         with lock:
@@ -82,12 +82,12 @@ def create_app(
         return result
 
     def run_in_background():
-        # Sem isso, nada seria contado nem gravado com a pagina fechada
+        # Without this, nothing would be counted or recorded with the page closed
         while not stop.wait(TICK_SECONDS):
             try:
                 tick()
             except Exception:
-                pass  # uma leitura que falhou nao pode derrubar o coletor
+                pass  # a failed reading must not bring down the collector
 
     @asynccontextmanager
     async def lifespan(_app):
@@ -99,16 +99,16 @@ def create_app(
         if thread:
             thread.join(timeout=TICK_SECONDS + 1)
 
-    app = FastAPI(title="WiresharkEasy", lifespan=lifespan)
+    app = FastAPI(title="NetLens", lifespan=lifespan)
 
     @app.get("/api/snapshot")
     def get_snapshot(include_this_pc: bool = False):
         try:
             result = tick(include_this_pc)
-        except Exception as exc:  # psutil.AccessDenied e afins
+        except Exception as exc:  # psutil.AccessDenied and the like
             raise HTTPException(
                 status_code=503,
-                detail=f"Não foi possível ler as conexões de rede: {exc}",
+                detail=f"Could not read the network connections: {exc}",
             ) from exc
         result["ip_database"] = ipdb.status
         result["traffic_capture"] = {"status": capture.status, "detail": capture.detail}

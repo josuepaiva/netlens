@@ -7,8 +7,8 @@ describe('topDestinations', () => {
     const result = topDestinations(snapshot.apps)
     expect(result.map((d) => [d.app, d.ip])).toEqual([
       ['Google Chrome', '142.250.79.46'], // 5 MB
-      ['Google Chrome', '52.1.2.3'], // 0 bytes, 1 conexao
-      ['Spotify', '35.186.224.25'], // 0 bytes, 1 conexao
+      ['Google Chrome', '52.1.2.3'], // 0 bytes, 1 connection
+      ['Spotify', '35.186.224.25'], // 0 bytes, 1 connection
     ])
   })
 

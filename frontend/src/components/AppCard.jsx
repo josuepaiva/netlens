@@ -10,18 +10,18 @@ function pluralize(count, singular, plural) {
 function listWithRest(items, max = 3) {
   return items.length <= max
     ? items.join(', ')
-    : `${items.slice(0, max).join(', ')} e mais ${items.length - max}`
+    : `${items.slice(0, max).join(', ')} and ${items.length - max} more`
 }
 
 export function describeDestination(dest) {
   if (dest.company) return dest.company
   if (dest.site) return dest.site
   if (dest.host) return dest.host
-  return 'Servidor não identificado'
+  return 'Unidentified server'
 }
 
 export function technicalAddress(dest) {
-  const names = [dest.host, dest.network_owner && `rede ${dest.network_owner}`].filter(Boolean)
+  const names = [dest.host, dest.network_owner && `network ${dest.network_owner}`].filter(Boolean)
   const address = `(${dest.ip}:${dest.port})`
   return names.length ? `${names.join(' · ')} ${address}` : address
 }
@@ -31,10 +31,10 @@ export default function AppCard({ app }) {
   const companies = [...new Set(app.destinations.map(describeDestination))]
   const countries = (app.countries ?? []).map(countryName)
   const summary = [
-    `Conversando com ${listWithRest(companies)}`,
-    // A base diz onde a rede da empresa e registrada, nao onde o servidor fica.
-    countries.length > 0 && `redes registradas em ${listWithRest(countries, 2)}`,
-    pluralize(app.connections, 'conexão', 'conexões'),
+    `Talking to ${listWithRest(companies)}`,
+    // The database says where the company's network is registered, not where the server is.
+    countries.length > 0 && `networks registered in ${listWithRest(countries, 2)}`,
+    pluralize(app.connections, 'connection', 'connections'),
   ]
     .filter(Boolean)
     .join(' · ')
@@ -55,7 +55,7 @@ export default function AppCard({ app }) {
           )}
           {app.unknown_destinations > 0 && (
             <span className="badge badge-warn">
-              {pluralize(app.unknown_destinations, 'destino desconhecido', 'destinos desconhecidos')}
+              {pluralize(app.unknown_destinations, 'unknown destination', 'unknown destinations')}
             </span>
           )}
         </span>
@@ -67,14 +67,14 @@ export default function AppCard({ app }) {
         <table className="destinations app-destinations">
           <thead>
             <tr>
-              <th>Com quem</th>
-              <th title="País onde a rede da empresa está registrada. O servidor pode estar em outro lugar.">
-                País de registro
+              <th>With whom</th>
+              <th title="Country where the company's network is registered. The server may be somewhere else.">
+                Registered in
               </th>
-              <th>Para quê</th>
-              <th>Endereço técnico</th>
-              <th>Conexões</th>
-              <th>Dados</th>
+              <th>What for</th>
+              <th>Technical address</th>
+              <th>Connections</th>
+              <th>Data</th>
             </tr>
           </thead>
           <tbody>
@@ -87,7 +87,7 @@ export default function AppCard({ app }) {
                   )}
                   {dest.tracker && (
                     <span className="badge badge-tracker" title={dest.tracker}>
-                      Rastreador
+                      Tracker
                     </span>
                   )}
                 </td>

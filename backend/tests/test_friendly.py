@@ -1,9 +1,9 @@
-from wiresharkeasy.friendly import company_for_host, friendly_app, network_kind, service_for_port, tracker_for
+from netlens.friendly import company_for_host, friendly_app, network_kind, service_for_port, tracker_for
 
 
 def test_tracker_matches_domain_and_subdomains_only():
     assert tracker_for("www.google-analytics.com") == "Google Analytics"
-    assert tracker_for(None, "stats.g.doubleclick.net.") == "Google (anúncios)"
+    assert tracker_for(None, "stats.g.doubleclick.net.") == "Google (ads)"
     assert tracker_for("connect.facebook.net") == "Meta Pixel"
     assert tracker_for("notdoubleclick.net") is None
     assert tracker_for("www.facebook.com") is None
@@ -11,15 +11,15 @@ def test_tracker_matches_domain_and_subdomains_only():
 
 
 def test_known_app_is_translated_case_insensitive():
-    assert friendly_app("Chrome.exe") == ("Google Chrome", "Navegador")
+    assert friendly_app("Chrome.exe") == ("Google Chrome", "Browser")
 
 
 def test_unknown_app_drops_exe_suffix():
-    assert friendly_app("meuprograma.exe") == ("meuprograma", "Outro")
+    assert friendly_app("myprogram.exe") == ("myprogram", "Other")
 
 
 def test_protected_process_without_name():
-    assert friendly_app(None) == ("Processo do sistema (protegido)", "Sistema")
+    assert friendly_app(None) == ("System process (protected)", "System")
 
 
 def test_company_from_hostname():
@@ -34,14 +34,14 @@ def test_company_unknown_or_missing_host():
 
 
 def test_service_for_port():
-    assert service_for_port(443) == "Conexão segura (HTTPS)"
-    assert service_for_port(54321) == "Porta 54321"
+    assert service_for_port(443) == "Secure connection (HTTPS)"
+    assert service_for_port(54321) == "Port 54321"
 
 
 def test_network_kind():
-    assert network_kind("127.0.0.1") == "este_pc"
-    assert network_kind("::1") == "este_pc"
+    assert network_kind("127.0.0.1") == "this_pc"
+    assert network_kind("::1") == "this_pc"
     assert network_kind("192.168.0.1") == "local"
     assert network_kind("fe80::1") == "local"
     assert network_kind("142.250.79.46") == "internet"
-    assert network_kind("nao-e-ip") == "internet"
+    assert network_kind("not-an-ip") == "internet"

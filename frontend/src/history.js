@@ -1,36 +1,36 @@
 import { formatBytes } from './format.js'
 
-const WEEKDAYS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
-/** '14' -> '14h'; '2026-10-12' -> 'seg 12/10' (ou '12/10' com short, para caber no eixo) */
+/** '14' -> '14:00'; '2026-10-12' -> 'Mon 10/12' (or '10/12' with short, to fit on the axis) */
 export function pointLabel(key, unit, { short = false } = {}) {
-  if (unit === 'hour') return `${Number(key)}h`
+  if (unit === 'hour') return `${Number(key)}:00`
   const [year, month, day] = key.split('-').map(Number)
-  const date = `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}`
+  const date = `${String(month).padStart(2, '0')}/${String(day).padStart(2, '0')}`
   if (short) return date
   return `${WEEKDAYS[new Date(year, month - 1, day).getDay()]} ${date}`
 }
 
-const PERIOD_TEXT = { 1: 'Hoje', 7: 'Nos últimos 7 dias', 30: 'Nos últimos 30 dias' }
+const PERIOD_TEXT = { 1: 'Today', 7: 'In the last 7 days', 30: 'In the last 30 days' }
 
-/** Frase-resumo do periodo, em portugues simples. */
+/** One-sentence summary of the period, in plain English. */
 export function describeHistory(history) {
   const { totals, apps, days } = history
-  const period = PERIOD_TEXT[days] ?? `Nos últimos ${days} dias`
+  const period = PERIOD_TEXT[days] ?? `In the last ${days} days`
   if (!totals.sent && !totals.received) {
-    return `${period} ainda não há dados guardados. O histórico é gravado enquanto o coletor está rodando.`
+    return `${period} there is no saved data yet. History is recorded while the collector is running.`
   }
   const top = apps[0]
   const share = Math.round(top.share * 100)
   return (
-    `${period} o PC baixou ${formatBytes(totals.received)} e enviou ${formatBytes(totals.sent)}. ` +
-    `Quem mais usou foi ${top.name} (${share < 1 ? 'menos de 1' : share}% do total).`
+    `${period} this PC downloaded ${formatBytes(totals.received)} and uploaded ${formatBytes(totals.sent)}. ` +
+    `The top user was ${top.name} (${share < 1 ? 'less than 1' : share}% of the total).`
   )
 }
 
-/** '2026-10-12 14:30:00' -> '12/10 às 14:30' */
+/** '2026-10-12 14:30:00' -> '10/12 at 14:30' */
 export function formatWhen(value) {
   const [date, time] = value.split(' ')
   const [, month, day] = date.split('-')
-  return `${day}/${month} às ${time.slice(0, 5)}`
+  return `${month}/${day} at ${time.slice(0, 5)}`
 }

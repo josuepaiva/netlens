@@ -12,11 +12,11 @@ import { useTheme } from './hooks/useTheme.js'
 import Overview from './pages/Overview.jsx'
 
 const IP_DATABASE_NOTICES = {
-  loading: 'Carregando a base de empresas e países…',
+  loading: 'Loading the company and country database…',
   missing:
-    'A base de empresas e países não foi encontrada, então muitos servidores aparecem como "não identificados". Rode "python -m wiresharkeasy.ipdb" na pasta backend para baixá-la.',
+    'The company and country database was not found, so many servers show up as "unidentified". Run "python -m netlens.ipdb" in the backend folder to download it.',
   error:
-    'A base de empresas e países está corrompida. Rode "python -m wiresharkeasy.ipdb" na pasta backend para baixá-la de novo.',
+    'The company and country database is corrupted. Run "python -m netlens.ipdb" in the backend folder to download it again.',
 }
 
 export function filterApps(apps, query) {
@@ -51,12 +51,12 @@ function Notices({ data }) {
       )}
       {data.traffic_capture?.status === 'unavailable' && (
         <p role="status" className="notice">
-          Não dá para medir quantos dados cada programa usa. {data.traffic_capture.detail}
+          Can't measure how much data each program uses. {data.traffic_capture.detail}
         </p>
       )}
       {data.windows_notifications?.status === 'unavailable' && (
         <p role="status" className="notice">
-          Os avisos do Windows não estão funcionando. {data.windows_notifications.detail}
+          Windows notifications aren't working. {data.windows_notifications.detail}
         </p>
       )}
     </>
@@ -70,19 +70,19 @@ function Programs({ data, query, setQuery, includeThisPc, setIncludeThisPc }) {
       <div className="toolbar">
         <input
           type="search"
-          placeholder="Buscar programa, empresa, site ou país…"
-          aria-label="Buscar"
+          placeholder="Search program, company, site or country…"
+          aria-label="Search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
         <label>
           <input type="checkbox" checked={includeThisPc} onChange={(e) => setIncludeThisPc(e.target.checked)} />
-          Mostrar conexões internas do PC
+          Show connections inside this PC
         </label>
       </div>
       {apps.length === 0 && (
         <p className="empty">
-          {query ? 'Nenhum programa encontrado para essa busca.' : 'Nenhum programa está usando a rede agora.'}
+          {query ? 'No programs match this search.' : 'No program is using the network right now.'}
         </p>
       )}
       <section className="app-list">
@@ -129,19 +129,19 @@ export default function App({ fetchImpl }) {
           <h1>{title}</h1>
           <span className="live">
             <span className={`dot ${paused ? 'is-wait' : error ? 'is-bad' : 'is-ok'}`} aria-hidden="true" />
-            {paused ? 'Pausado' : error ? 'Sem conexão com o coletor' : 'Ao vivo'}
+            {paused ? 'Paused' : error ? 'No connection to the collector' : 'Live'}
           </span>
           <div className="topbar-actions">
             <button type="button" className="btn" onClick={() => setPaused((p) => !p)}>
               {paused ? <PlayIcon /> : <PauseIcon />}
-              {paused ? 'Continuar' : 'Pausar'}
+              {paused ? 'Resume' : 'Pause'}
             </button>
             <button
               type="button"
               className="btn"
               onClick={toggle}
-              aria-label={theme === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'}
-              title={theme === 'dark' ? 'Usar tema claro' : 'Usar tema escuro'}
+              aria-label={theme === 'dark' ? 'Use light theme' : 'Use dark theme'}
+              title={theme === 'dark' ? 'Use light theme' : 'Use dark theme'}
             >
               {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
             </button>
@@ -156,7 +156,7 @@ export default function App({ fetchImpl }) {
 
         {page === 'history' && <HistoryView fetchImpl={fetchImpl} />}
 
-        {page !== 'history' && !data && !error && <p className="muted">Lendo as conexões…</p>}
+        {page !== 'history' && !data && !error && <p className="muted">Reading connections…</p>}
 
         {page !== 'history' && data && (
           <>

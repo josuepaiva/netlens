@@ -18,9 +18,9 @@ describe('UsageChart', () => {
   it('scales each stack to the largest total', () => {
     render(<UsageChart series={series} unit="day" />)
     expect(stacks().map((s) => s.style.height)).toEqual(['0%', '100%', '50%'])
-    expect(screen.getByText('4 MB')).toBeInTheDocument() // maximo do eixo
+    expect(screen.getByText('4 MB')).toBeInTheDocument() // axis maximum
     expect(screen.getByRole('img')).toHaveAccessibleName(
-      'Dados por dia, baixado e enviado empilhados. Máximo 4 MB.',
+      'Data per day, downloaded and uploaded stacked. Maximum 4 MB.',
     )
   })
 
@@ -39,9 +39,9 @@ describe('UsageChart', () => {
 
   it('has a legend for both series', () => {
     render(<UsageChart series={series} unit="day" />)
-    const caption = screen.getByText('Dados por dia').closest('figcaption')
-    expect(caption).toHaveTextContent('Baixado (entrada)')
-    expect(caption).toHaveTextContent('Enviado (saída)')
+    const caption = screen.getByText('Data per day').closest('figcaption')
+    expect(caption).toHaveTextContent('Downloaded (in)')
+    expect(caption).toHaveTextContent('Uploaded (out)')
   })
 
   it('shows download, upload and total on hover', async () => {
@@ -49,10 +49,10 @@ describe('UsageChart', () => {
     await userEvent.hover(screen.getAllByTestId('bar-slot')[1])
 
     const tooltip = screen.getByRole('tooltip')
-    expect(tooltip).toHaveTextContent('seg 12/10')
-    expect(tooltip).toHaveTextContent('3 MBbaixado')
-    expect(tooltip).toHaveTextContent('1 MBenviado')
-    expect(tooltip).toHaveTextContent('4 MBno total')
+    expect(tooltip).toHaveTextContent('Mon 10/12')
+    expect(tooltip).toHaveTextContent('3 MBdownloaded')
+    expect(tooltip).toHaveTextContent('1 MBuploaded')
+    expect(tooltip).toHaveTextContent('4 MBtotal')
 
     await userEvent.unhover(screen.getAllByTestId('bar-slot')[1])
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
@@ -61,18 +61,18 @@ describe('UsageChart', () => {
   it('switches to a table view with the two values and the total', async () => {
     const hourly = series.map((p, i) => ({ ...p, key: String(i).padStart(2, '0') }))
     render(<UsageChart series={hourly} unit="hour" />)
-    await userEvent.click(screen.getByRole('button', { name: 'Ver como tabela' }))
+    await userEvent.click(screen.getByRole('button', { name: 'View as table' }))
 
     const rows = screen.getAllByRole('row')
     expect(rows).toHaveLength(4)
-    expect(screen.getByRole('columnheader', { name: 'Hora' })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Hour' })).toBeInTheDocument()
     expect(within(rows[2]).getAllByRole('cell').map((c) => c.textContent)).toEqual([
-      '1h',
+      '1:00',
       '3 MB',
       '1 MB',
       '4 MB',
     ])
-    await userEvent.click(screen.getByRole('button', { name: 'Ver como gráfico' }))
+    await userEvent.click(screen.getByRole('button', { name: 'View as chart' }))
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
   })
 

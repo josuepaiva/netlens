@@ -1,29 +1,29 @@
 import { expect, test } from '@playwright/test'
 import { calm, nav, useScenario } from './scenarios.js'
 
-test('o tema escolhido fica salvo depois de recarregar', async ({ page, request }) => {
+test('the chosen theme is kept after a reload', async ({ page, request }) => {
   await useScenario(request, calm)
   await page.goto('/')
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
 
-  await page.getByRole('button', { name: 'Usar tema claro' }).click()
+  await page.getByRole('button', { name: 'Use light theme' }).click()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
 
   await page.reload()
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
-  await expect(page.getByRole('button', { name: 'Usar tema escuro' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Use dark theme' })).toBeVisible()
 })
 
-test.describe('@celular', () => {
-  for (const pageName of ['Visão geral', 'Programas', 'Histórico', 'Alertas']) {
-    test(`${pageName} cabe na tela sem rolar para o lado`, async ({ page, request }) => {
+test.describe('@mobile', () => {
+  for (const pageName of ['Overview', 'Programs', 'History', 'Alerts']) {
+    test(`${pageName} fits the screen without horizontal scrolling`, async ({ page, request }) => {
       await useScenario(request, calm)
       await page.goto('/')
       await nav(page, pageName).click()
       await expect(page.getByRole('heading', { name: pageName, level: 1 })).toBeVisible()
       await page.waitForTimeout(500)
 
-      if (pageName === 'Programas') {
+      if (pageName === 'Programs') {
         await page.locator('.app-header').first().click()
       }
 

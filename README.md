@@ -1,131 +1,131 @@
-# WiresharkEasy
+# NetLens
 
-Mostra, em linguagem simples, quais programas do seu PC estão usando a internet
-e com quem eles estão conversando. Só para Windows.
+Shows, in plain language, which programs on your PC are using the internet and
+who they are talking to. Windows only.
 
-Funciona em duas camadas:
+It works in two layers:
 
-- **Conexões** – lê a tabela de conexões do Windows (via `psutil`). Não precisa
-  de driver nem de administrador.
-- **Volume de dados e nome dos sites** – usa o [Npcap](https://npcap.com) (o
-  mesmo driver do Wireshark) para contar os bytes de cada conexão e ler os dois
-  nomes que trafegam em texto aberto: a resposta do DNS e o SNI do início de uma
-  conexão HTTPS. O conteúdo dos pacotes não é guardado. Sem o Npcap, o app
-  continua funcionando, só sem essa parte. Se o Npcap foi instalado com a opção
-  "restrict to administrators", o coletor precisa rodar como administrador.
+- **Connections** – reads the Windows connection table (via `psutil`). No
+  driver or administrator rights needed.
+- **Data volume and site names** – uses [Npcap](https://npcap.com) (the same
+  driver Wireshark uses) to count the bytes of each connection and read the two
+  names that travel in plain text: the DNS answer and the SNI at the start of an
+  HTTPS connection. Packet contents are never stored. Without Npcap the app
+  keeps working, just without this part. If Npcap was installed with the
+  "restrict to administrators" option, the collector must run as administrator.
 
-Os dados nunca saem do PC: o coletor só escuta em `127.0.0.1`.
+Your data never leaves your PC: the collector only listens on `127.0.0.1`.
 
-### Sobre os números
+### About the numbers
 
-- Os bytes são os que passaram pela rede, com cabeçalhos e retransmissões –
-  um download de 47,7 MB aparece como ~50 MB, como a operadora contaria.
-- Na aba "Agora", os totais contam desde que o coletor foi aberto; a aba
-  "Histórico" guarda tudo o que o coletor viu enquanto estava rodando.
-- Tráfego de uma porta que fechou antes da leitura seguinte (a cada 3 s) vai
-  para "Programas já encerrados".
-- Se o DNS do PC é criptografado (ex.: o "Real Site" do Avast), o nome dos
-  sites vem só do SNI; conexões QUIC (HTTP/3) ficam só com o nome da empresa.
+- Bytes are what went over the network, including headers and retransmissions –
+  a 47.7 MB download shows up as ~50 MB, the way your ISP would count it.
+- On the "Overview" page, totals count from when the collector started; the
+  "History" page keeps everything the collector saw while it was running.
+- Traffic from a port that closed before the next reading (every 3 s) goes to
+  "Programs that have exited".
+- If the PC's DNS is encrypted (e.g. Avast's "Real Site"), site names come only
+  from the SNI; QUIC (HTTP/3) connections only get the company name.
 
-### Alertas
+### Alerts
 
-Regras simples, cada uma explicando o que aconteceu e o que fazer
-(`backend/wiresharkeasy/alerts.py`):
+Simple rules, each one explaining what happened and what to do
+(`backend/netlens/alerts.py`):
 
-| Regra | Nível |
+| Rule | Level |
 |---|---|
-| Programa rodando de Downloads, Temp, Lixeira ou pasta Pública e usando a internet | Atenção; Perigo se enviou ≥ 1 MB |
-| Programa desconhecido enviando ≥ 10 MB ou ≥ 1 MB/s | Atenção; Perigo a partir de 100 MB |
-| Qualquer programa enviando ≥ 1 MB para servidores não identificados | Atenção |
-| Programa conhecido enviando ≥ 200 MB e mais do que recebe (ex.: backup) | Informação |
-| Conversa com rastreadores/anúncios conhecidos | Informação |
+| Program running from Downloads, Temp, the Recycle Bin or the Public folder and using the internet | Warning; Danger if it sent ≥ 1 MB |
+| Unknown program sending ≥ 10 MB or ≥ 1 MB/s | Warning; Danger from 100 MB |
+| Any program sending ≥ 1 MB to unidentified servers | Warning |
+| Known program sending ≥ 200 MB and more than it receives (e.g. backup) | Info |
+| Talking to known trackers/ad networks | Info |
 
-O botão "Entendi" esconde um alerta neste navegador; ele volta se ficar mais
-grave.
+The "Got it" button hides an alert in this browser; it comes back if it gets
+more serious.
 
-Alertas de Atenção e Perigo também viram **notificações do Windows**, enviadas
-pelo próprio coletor – chegam mesmo com o navegador fechado, e clicar abre o
-app. Cada alerta notifica uma vez (de novo se piorar), no máximo 5 por minuto.
-Elas aparecem com o nome "Windows PowerShell", que é quem as mostra; o modo
-"Não incomodar" do Windows pode segurá-las na Central de Notificações.
+Warning and Danger alerts also become **Windows notifications**, sent by the
+collector itself – they arrive even with the browser closed, and clicking one
+opens the app. Each alert notifies once (again if it gets worse), at most 5 per
+minute. They show up under the name "Windows PowerShell", which is what displays
+them; Windows "Do not disturb" mode may hold them in the Notification Center.
 
-Isto é um monitor, não um antivírus: malware que se injeta em um programa
-legítimo aparece com o nome desse programa, e rootkits podem esconder conexões
-do próprio Windows.
+This is a monitor, not an antivirus: malware that injects itself into a
+legitimate program shows up under that program's name, and rootkits can hide
+connections from Windows itself.
 
-## Estrutura
+## Structure
 
-Como o coletor funciona por dentro (fontes de dados, ciclo de 2 s, alertas,
-histórico, privacidade): [backend/README.md](backend/README.md).
+How the collector works inside (data sources, the 2 s cycle, alerts, history,
+privacy): [backend/README.md](backend/README.md).
 
-- `backend/` – coletor em Python (FastAPI + psutil), porta 8765
-  - `collector.py` lê as conexões e agrupa por programa
-  - `friendly.py` traduz executáveis, nomes de servidores e portas para português
-  - `resolver.py` descobre o nome do servidor (DNS reverso) em segundo plano
-  - `ipdb.py` base local IP → empresa dona da rede e país de registro
-  - `sniffer.py` captura via Npcap: bytes por conexão e nomes de sites (DNS/SNI)
-  - `usage.py` soma os bytes por programa e calcula a velocidade
-  - `alerts.py` regras de alerta em português
-  - `history.py` histórico em SQLite (uso por hora e alertas vistos)
-  - `autostart.py` liga/desliga o início junto com o Windows
-  - `notifier.py` notificações nativas do Windows para os alertas
-- `backend/start_collector.pyw` – lançador sem janela usado no login
-- `frontend/` – interface em React (Vite)
+- `backend/` – Python collector (FastAPI + psutil), port 8765
+  - `collector.py` reads the connections and groups them by program
+  - `friendly.py` turns executables, server names and ports into plain English
+  - `resolver.py` finds the server name (reverse DNS) in the background
+  - `ipdb.py` local IP → network owner company and registration country database
+  - `sniffer.py` capture via Npcap: bytes per connection and site names (DNS/SNI)
+  - `usage.py` sums bytes per program and computes speed
+  - `alerts.py` alert rules
+  - `history.py` SQLite history (hourly usage and alerts seen)
+  - `autostart.py` turns starting with Windows on/off
+  - `notifier.py` native Windows notifications for alerts
+- `backend/start_collector.pyw` – windowless launcher used at login
+- `frontend/` – React UI (Vite)
 
-## Rodando
+## Running
 
 ```bash
-# backend (uma vez)
+# backend (once)
 cd backend
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements-dev.txt
 
-# frontend (uma vez)
+# frontend (once)
 cd frontend
 npm install
 npm run build
 ```
 
-Baixe a base de empresas e países (~9 MB, [iptoasn.com](https://iptoasn.com),
-domínio público). Ela fica em `backend/data/`, fora do git; rode de novo de vez
-em quando para atualizar:
+Download the company and country database (~9 MB, [iptoasn.com](https://iptoasn.com),
+public domain). It lives in `backend/data/`, outside git; run it again now and
+then to update it:
 
 ```bash
 cd backend
-.venv\Scripts\python -m wiresharkeasy.ipdb
+.venv\Scripts\python -m netlens.ipdb
 ```
 
-Sem ela o app funciona, mas muitos servidores aparecem como "não identificados".
+Without it the app works, but many servers show up as "unidentified".
 
-Depois, só o coletor (ele também serve a interface já compilada):
+Then just the collector (it also serves the built UI):
 
 ```bash
 cd backend
-.venv\Scripts\python -m wiresharkeasy
+.venv\Scripts\python -m netlens
 ```
 
-Abra http://127.0.0.1:8765.
+Open http://127.0.0.1:8765.
 
-### Iniciar junto com o Windows
+### Start with Windows
 
-Para o histórico e os alertas funcionarem o tempo todo, o coletor pode iniciar
-sozinho no login, sem janela (`pythonw.exe`). Fica registrado na chave de
-inicialização do seu usuário (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`),
-sem precisar de administrador:
+For history and alerts to work all the time, the collector can start on its own
+at login, with no window (`pythonw.exe`). It is registered in your user's
+startup key (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`), no
+administrator needed:
 
 ```bash
 cd backend
-.venv\Scripts\python -m wiresharkeasy.autostart install
+.venv\Scripts\python -m netlens.autostart install
 ```
 
-`status` mostra se está ativo e `uninstall` desfaz. Sem janela, os registros vão
-para `backend/data/collector.log` (até 3 MB). Se a pasta do projeto mudar de
-lugar, rode `install` de novo.
+`status` shows whether it is enabled and `uninstall` undoes it. Without a window,
+logs go to `backend/data/collector.log` (up to 3 MB). If the project folder
+moves, run `install` again.
 
-Para desenvolver a interface com recarga automática, deixe o coletor rodando e
-use `npm run dev` em `frontend/` (http://localhost:5180, com proxy para `/api`).
+To develop the UI with hot reload, keep the collector running and use
+`npm run dev` in `frontend/` (http://localhost:5180, proxying `/api`).
 
-## Testes
+## Tests
 
 ```bash
 cd backend && .venv\Scripts\python -m pytest
@@ -136,34 +136,35 @@ cd frontend && npm test
 
 ```bash
 cd frontend
-npx playwright install chromium   # uma vez
+npx playwright install chromium   # once
 npm run test:e2e
 ```
 
-Os testes e2e usam o app de verdade (API, alertas, histórico, notificador e a
-interface compilada) servido por `backend/e2e_server.py` na porta **8799**, com
-as fontes de dados trocadas por cenários controlados (`frontend/e2e/scenarios.js`):
+The e2e tests use the real app (API, alerts, history, notifier and the built UI)
+served by `backend/e2e_server.py` on port **8799**, with the data sources
+swapped for controlled scenarios (`frontend/e2e/scenarios.js`):
 
-- nada toca a rede do PC, o Npcap, a base de IPs real ou serviços externos;
-- o histórico de cada teste fica num banco temporário;
-- as notificações do Windows são só registradas, nunca mostradas.
+- nothing touches the PC's network, Npcap, the real IP database or external services;
+- each test's history lives in a temporary database;
+- Windows notifications are only recorded, never shown.
 
-O `playwright.config.js` recusa rodar contra a porta 8765 (o coletor que inicia
-com o Windows), para nunca mexer no seu histórico real. O projeto `celular`
-roda os testes marcados com `@celular` num Pixel 7.
+`playwright.config.js` refuses to run against port 8765 (the collector that
+starts with Windows), so it never touches your real history. The `mobile`
+project runs the tests tagged `@mobile` on a Pixel 7.
 
 ## Roadmap
 
-1. ✅ Programa → com quem está conectado (psutil + DNS reverso)
-2. ✅ Empresa e país de qualquer IP (base local IP→ASN), mesmo sem DNS reverso.
-   O país é o de **registro da rede**, não a localização física do servidor
-   (um servidor do Google em São Paulo aparece como "Estados Unidos").
-3. ✅ Volume de dados por programa e nome real dos sites (Npcap: DNS/SNI)
-4. ✅ Classificação e alertas ("rastreador", "desconhecido enviando muito")
-5. ✅ Histórico: volume por programa, por hora, e registro de alertas, em
-   `backend/data/history.sqlite3` (só no PC, 90 dias). O coletor grava a cada
-   2 s em segundo plano, mesmo com a página fechada.
+1. ✅ Program → who it is connected to (psutil + reverse DNS)
+2. ✅ Company and country for any IP (local IP→ASN database), even without
+   reverse DNS. The country is where the **network is registered**, not the
+   server's physical location (a Google server in São Paulo shows up as
+   "United States").
+3. ✅ Data volume per program and real site names (Npcap: DNS/SNI)
+4. ✅ Classification and alerts ("tracker", "unknown program sending a lot")
+5. ✅ History: volume per program, per hour, and an alert log, in
+   `backend/data/history.sqlite3` (on the PC only, 90 days). The collector
+   writes every 2 s in the background, even with the page closed.
 
-## Licença
+## License
 
 [MIT](LICENSE) © 2026 Josué Paiva

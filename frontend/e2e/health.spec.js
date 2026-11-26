@@ -1,51 +1,51 @@
 import { expect, test } from '@playwright/test'
 import { calm, nav, suspicious, useScenario } from './scenarios.js'
 
-test.describe('Estado do coletor e falhas', () => {
-  test('tudo funcionando: sem avisos e saúde verde no menu', async ({ page, request }) => {
+test.describe('Collector status and failures', () => {
+  test('everything working: no notices and green health in the menu', async ({ page, request }) => {
     await useScenario(request, calm)
     await page.goto('/')
-    const health = page.getByLabel('Estado do coletor')
-    await expect(health).toContainText('Captura: funcionando')
-    await expect(health).toContainText('Base de empresas: funcionando')
-    await expect(health).toContainText('Avisos do Windows: funcionando')
+    const health = page.getByLabel('Collector status')
+    await expect(health).toContainText('Capture: working')
+    await expect(health).toContainText('Company database: working')
+    await expect(health).toContainText('Windows notifications: working')
     await expect(page.getByRole('status')).toHaveCount(0)
   })
 
-  test('sem Npcap: avisa e o app continua listando os programas', async ({ page, request }) => {
+  test('without Npcap: shows a notice and the app keeps listing programs', async ({ page, request }) => {
     await useScenario(request, { ...calm, capture: 'unavailable' })
     await page.goto('/')
-    await expect(page.getByRole('status')).toContainText('Não dá para medir quantos dados cada programa usa')
-    await expect(page.getByText('A medição de dados não está disponível')).toBeVisible()
-    await expect(page.getByLabel('Estado do coletor')).toContainText('Captura: indisponível')
+    await expect(page.getByRole('status')).toContainText("Can't measure how much data each program uses")
+    await expect(page.getByText('Data measurement is not available')).toBeVisible()
+    await expect(page.getByLabel('Collector status')).toContainText('Capture: unavailable')
 
-    await nav(page, 'Programas').click()
+    await nav(page, 'Programs').click()
     await expect(page.locator('.app-card')).toHaveCount(2)
   })
 
-  test('sem a base de empresas: avisa como baixar', async ({ page, request }) => {
+  test('without the company database: explains how to download it', async ({ page, request }) => {
     await useScenario(request, { ...calm, ip_database: 'missing', ip_owners: {} })
     await page.goto('/')
-    await expect(page.getByRole('status')).toContainText('python -m wiresharkeasy.ipdb')
-    await expect(page.getByLabel('Estado do coletor')).toContainText('Base de empresas: ausente')
+    await expect(page.getByRole('status')).toContainText('python -m netlens.ipdb')
+    await expect(page.getByLabel('Collector status')).toContainText('Company database: missing')
   })
 
-  test('notificações do Windows falhando: avisa sem esconder os alertas', async ({ page, request }) => {
+  test('Windows notifications failing: shows a notice without hiding the alerts', async ({ page, request }) => {
     await useScenario(request, { ...suspicious, notifications: 'unavailable' })
     await page.goto('/')
-    await expect(page.getByRole('status')).toContainText('Os avisos do Windows não estão funcionando', {
+    await expect(page.getByRole('status')).toContainText("Windows notifications aren't working", {
       timeout: 10_000,
     })
-    await expect(page.locator('.tile', { has: page.getByText('Alertas', { exact: true }) })).toContainText(
-      'de perigo',
+    await expect(page.locator('.tile', { has: page.getByText('Alerts', { exact: true }) })).toContainText(
+      'danger',
     )
   })
 
-  test('coletor fora do ar: mostra o erro e o estado no topo', async ({ page, request }) => {
+  test('collector down: shows the error and the status at the top', async ({ page, request }) => {
     await useScenario(request, calm)
     await page.route('**/api/snapshot*', (route) => route.abort())
     await page.goto('/')
-    await expect(page.getByRole('alert')).toContainText('Ele está rodando?')
-    await expect(page.getByText('Sem conexão com o coletor')).toBeVisible()
+    await expect(page.getByRole('alert')).toContainText('Is it running?')
+    await expect(page.getByText('No connection to the collector')).toBeVisible()
   })
 })

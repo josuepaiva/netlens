@@ -5,8 +5,8 @@ const W = 1000
 const H = 220
 
 /**
- * Arredonda para cima num valor "redondo" (1, 2, 5 x 10^n) na unidade em que ele sera
- * exibido (B, KB, MB... de 1024), para o topo do eixo virar "5 KB/s" e nao "4,9 KB/s".
+ * Rounds up to a "round" value (1, 2, 5 x 10^n) in the unit it will be shown in
+ * (B, KB, MB... of 1024), so the top of the axis reads "5 KB/s" and not "4.9 KB/s".
  */
 export function niceMax(value) {
   if (!(value > 0)) return 1024
@@ -25,16 +25,16 @@ function pathFor(values, max) {
 }
 
 const SERIES = [
-  { key: 'received_rate', label: 'Baixando', className: 'series-down', keyClass: 'key-down' },
-  { key: 'sent_rate', label: 'Enviando', className: 'series-up', keyClass: 'key-up' },
+  { key: 'received_rate', label: 'Downloading', className: 'series-down', keyClass: 'key-down' },
+  { key: 'sent_rate', label: 'Uploading', className: 'series-up', keyClass: 'key-up' },
 ]
 
-/** Velocidade do PC nos ultimos minutos: duas series, mira vertical e tooltip com as duas. */
+/** PC speed over the last few minutes: two series, a vertical crosshair and a tooltip with both. */
 export default function LiveChart({ timeline, emptyMessage }) {
   const [active, setActive] = useState(null)
 
   if (!timeline || timeline.length < 2) {
-    return <div className="chart-empty">{emptyMessage ?? 'Juntando os primeiros segundos de dados…'}</div>
+    return <div className="chart-empty">{emptyMessage ?? 'Gathering the first few seconds of data…'}</div>
   }
 
   const max = niceMax(Math.max(...timeline.flatMap((p) => [p.sent_rate, p.received_rate])))
@@ -65,9 +65,9 @@ export default function LiveChart({ timeline, emptyMessage }) {
         className="plot"
         role="img"
         tabIndex={0}
-        aria-label={`Velocidade nos últimos minutos. Agora: baixando ${formatRate(
+        aria-label={`Speed over the last few minutes. Now: downloading ${formatRate(
           current.received_rate,
-        )}, enviando ${formatRate(current.sent_rate)}. Use as setas para ver cada momento.`}
+        )}, uploading ${formatRate(current.sent_rate)}. Use the arrow keys to see each moment.`}
         onMouseMove={(e) => pick(e.clientX, e.currentTarget.getBoundingClientRect())}
         onMouseLeave={() => setActive(null)}
         onKeyDown={onKeyDown}
@@ -117,7 +117,7 @@ export default function LiveChart({ timeline, emptyMessage }) {
       </div>
       <div className="x-axis" aria-hidden="true">
         <span>{timeline[0].time}</span>
-        <span>agora</span>
+        <span>now</span>
       </div>
     </div>
   )

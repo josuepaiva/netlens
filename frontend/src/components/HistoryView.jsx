@@ -7,14 +7,14 @@ import { TrafficPair } from './Traffic.jsx'
 import UsageChart from './UsageChart.jsx'
 
 const PERIODS = [
-  { days: 1, label: 'Hoje' },
-  { days: 7, label: '7 dias' },
-  { days: 30, label: '30 dias' },
+  { days: 1, label: 'Today' },
+  { days: 7, label: '7 days' },
+  { days: 30, label: '30 days' },
 ]
 const TOP_APPS = 10
 
 function TopApps({ apps }) {
-  if (apps.length === 0) return <p className="muted">Nenhum uso registrado neste período.</p>
+  if (apps.length === 0) return <p className="muted">No usage recorded in this period.</p>
   return (
     <>
       <ol className="share-list">
@@ -33,14 +33,14 @@ function TopApps({ apps }) {
         ))}
       </ol>
       {apps.length > TOP_APPS && (
-        <p className="muted">E mais {apps.length - TOP_APPS} programas com uso menor.</p>
+        <p className="muted">And {apps.length - TOP_APPS} more programs with less usage.</p>
       )}
     </>
   )
 }
 
 function AlertLog({ alerts }) {
-  if (alerts.length === 0) return <p className="muted">Nenhum alerta neste período.</p>
+  if (alerts.length === 0) return <p className="muted">No alerts in this period.</p>
   return (
     <ul className="alert-log">
       {alerts.map((alert) => (
@@ -52,8 +52,8 @@ function AlertLog({ alerts }) {
           <p>{alert.message}</p>
           <p className="muted">
             {alert.first_seen === alert.last_seen
-              ? `Visto em ${formatWhen(alert.first_seen)}`
-              : `Visto de ${formatWhen(alert.first_seen)} até ${formatWhen(alert.last_seen)}`}
+              ? `Seen on ${formatWhen(alert.first_seen)}`
+              : `Seen from ${formatWhen(alert.first_seen)} to ${formatWhen(alert.last_seen)}`}
           </p>
         </li>
       ))}
@@ -66,8 +66,8 @@ export default function HistoryView({ fetchImpl }) {
   const { data, error, loading } = useHistory({ days, fetchImpl })
 
   return (
-    <section className="history" aria-label="Histórico">
-      <div className="periods" role="group" aria-label="Período">
+    <section className="history" aria-label="History">
+      <div className="periods" role="group" aria-label="Period">
         {PERIODS.map((p) => (
           <button key={p.days} type="button" aria-pressed={days === p.days} onClick={() => setDays(p.days)}>
             {p.label}
@@ -80,22 +80,22 @@ export default function HistoryView({ fetchImpl }) {
           {error}
         </p>
       )}
-      {!data && !error && <p className="muted">Carregando o histórico…</p>}
+      {!data && !error && <p className="muted">Loading history…</p>}
 
       {data && (
-        // Ao trocar de periodo, mantem o quadro anterior esmaecido em vez de piscar
+        // When the period changes, keep the previous view dimmed instead of flashing
         <div className="grid" style={{ opacity: loading ? 0.5 : 1 }} aria-busy={loading}>
           <div className="tiles tiles-3 span-12">
             <div className="tile">
-              <span className="tile-label">Total no período</span>
+              <span className="tile-label">Total in period</span>
               <span className="tile-value">{formatBytes(data.totals.received + data.totals.sent)}</span>
             </div>
             <div className="tile">
-              <span className="tile-label">Baixado</span>
+              <span className="tile-label">Downloaded</span>
               <span className="tile-value">{formatBytes(data.totals.received)}</span>
             </div>
             <div className="tile">
-              <span className="tile-label">Enviado</span>
+              <span className="tile-label">Uploaded</span>
               <span className="tile-value">{formatBytes(data.totals.sent)}</span>
             </div>
           </div>
@@ -109,12 +109,12 @@ export default function HistoryView({ fetchImpl }) {
           </section>
 
           <section className="card span-6">
-            <h2>Quem mais usou</h2>
+            <h2>Top users</h2>
             <TopApps apps={data.apps} />
           </section>
 
           <section className="card span-6">
-            <h2>Alertas no período</h2>
+            <h2>Alerts in period</h2>
             <AlertLog alerts={data.alerts} />
           </section>
         </div>
